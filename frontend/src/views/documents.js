@@ -9,6 +9,8 @@ import { categoryName, folderTrail, presetCategories, templateCategories } from 
 import { onPageRefresh } from '../components/page-refresh.js'
 import { useListControls } from '../components/list-controls.js'
 import { useBulkSelection } from '../components/bulk-selection.js'
+import {ElDialog} from 'element-plus'
+import {filePicker} from '../components/upload-file.js'
 
 export default {
   props: { account: { type: Object, required: true }, mode: String },
@@ -20,6 +22,8 @@ export default {
     const submissions = ref([]), departments = ref([])
     const deletion = useBulkSelection(), submissionCategory = ref(''), submissionFolder = ref('all'), includeChildren = ref(true)
     const previewElement = ref(null), folderEditorOpen = ref(false)
+    const uploadName=ref(''),approvalId=ref(null),approvalDecision=ref('approved'),approvalReason=ref('')
+    const approval=computed(()=>submissions.value.find(item=>item.id===approvalId.value&&item.can_review&&item.approval_status==='pending'))
     const selected = computed(() => documents.value.find(item => item.id === selectedId.value))
     const trail = computed(() => folderTrail(folders.value, folderId.value))
     const rows = computed(() => documents.value.filter(item => item.category === category.value
@@ -27,7 +31,7 @@ export default {
       && (!search.value.trim() || item.name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))))
     const fileControls = useListControls(() => rows.value, item => item.name)
     const submissionControls = useListControls(() => submissions.value.filter(item => folderMatches(item) && (props.mode === 'document-delete' ? item.can_delete
-      : props.mode === 'document-approvals' ? item.can_review && item.approval_status === 'pending' : item.owner_id === props.account.id)),
+      : props.mode === 'document-approvals' ? item.can_review && !item.is_plan_version && item.approval_status === 'pending' : item.owner_id === props.account.id)),
     item => item.name + ' ' + item.category)
     function folderMatches(item) {
       if (submissionCategory.value && item.category !== submissionCategory.value) return false
@@ -186,8 +190,7 @@ export default {
     }
     function uploadSection() {
       return h('section', { class: 'document-upload' }, [
-        h('h2', '上传文件'),
-        h('form', { onSubmit: event => {
+        h('form', { class:'document-upload-form',onSubmit: event => {
           event.preventDefault()
           const element = event.currentTarget, data = new FormData(element), file = data.get('file')
           run(async () => {
@@ -200,27 +203,81 @@ export default {
             if (data.get('reviewerId')) query.set('reviewerId', data.get('reviewerId'))
             const result = await request('/documents?' + query, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
             const nextFolder = Number(destination.value) || null, wasTemplate = uploadTemplate.value
-            element.reset(); await refresh(); openFolder(nextCategory, nextFolder)
+            element.reset(); uploadName.value='';await refresh(); openFolder(nextCategory, nextFolder)
             templates.value = uploadTemplate.value = wasTemplate
             selectedId.value = null
             notice.value = '文件已提交审批，批准后进入文档库和 AI 检索'
           })
         } }, [
+          h('section',{class:'document-upload-file'},[
+            h('h3','选择上传文件'),
+            filePicker({title:'选择文件',label:'文件（最多 8 MB）',accept:'.pdf,.txt,.md,.png,.jpg,.jpeg,.docx,.xlsx',limit:'PDF、Word、Excel、图片或文本 · 最多 8 MB',disabled:busy.value,onChange:event=>{uploadName.value=event.target.files?.[0]?.name||''}}),
+            h('p',{class:'upload-file-name'},uploadName.value||'尚未选择文件'),
+            templateCategories.includes(uploadCategory.value) ? h('label',{class:'document-template-choice'},[h('input', { type: 'checkbox', checked: uploadTemplate.value,
+              onChange: event => { uploadTemplate.value = event.target.checked } }), '上传为模板（不参与 AI 检索）']) : null,
+          ]),
+          h('section',{class:'document-upload-properties'},[
+          h('h3','文件属性与审批'),
+          h('div',{class:'document-property-fields'},[
           categoryField(),
           h('label', ['存放文件夹', h('select', { value: destination.value, onChange: event => { destination.value = event.target.value } }, [
             h('option', { value: '' }, '类别根目录'), ...folderOptions(uploadCategory.value),
           ])]),
-          templateCategories.includes(uploadCategory.value) ? h('label', [h('input', { type: 'checkbox', checked: uploadTemplate.value,
-            onChange: event => { uploadTemplate.value = event.target.checked } }), '上传为模板（模板不作为 AI 问答事实资料）']) : null,
-          h('label', ['文件（最多 8 MB）', h('input', { name: 'file', type: 'file', required: true, accept: '.pdf,.txt,.md,.png,.jpg,.jpeg,.docx,.xlsx' })]),
           h('label', ['可见范围', h('select', { name: 'access' }, [h('option', { value: 'members' }, '范围内成员'), h('option', { value: 'admins' }, '范围内管理员')])]),
           props.account.role === 'president' ? h('label', ['归属部门（不关联活动时生效）', h('select', { name: 'departmentId' }, [
             h('option', { value: '' }, '全社团'), ...departments.value.map(item => h('option', { value: item.id }, item.name)),
           ])]) : null,
           h('label', ['归档活动（可选）', h('select', { name: 'activityId' }, [h('option', { value: '' }, '不关联活动'),
             ...activities.value.map(item => h('option', { value: item.id }, item.title))])]),
-          h(ReviewerSelect, { kind: 'documents' }), h('button', { disabled: busy.value }, uploadTemplate.value ? '上传模板' : '上传文件'), submissionFeedback(notice.value, error.value, busy.value),
+          ]),h(ReviewerSelect, { kind: 'documents' }),
+          ]),
+          h('footer',{class:'document-upload-submit'},[h('button', { disabled: busy.value }, uploadTemplate.value ? '上传模板' : '上传文件'), submissionFeedback(notice.value, error.value, busy.value)]),
         ]),
+      ])
+    }
+    function approvalList(list){
+      const current=approval.value
+      return h('section',{class:'submission-panel document-approval-panel compact-dashboard'},[
+        h('div',{class:'document-approval-toolbar'},[h('strong','待审批 '+submissionControls.filtered.value.length+' 份'),submissionControls.controls('搜索文件名或类别')]),
+        h('details',{class:'document-approval-filters'},[h('summary','类别与目录筛选'),directoryFilters()]),
+        h('div',{class:'table-scroll compact-details document-approval-table'},h('table',[
+          h('thead',h('tr',['文件','提交人','归属范围','提交时间','操作'].map(label=>h('th',label)))),
+          h('tbody',list.map(item=>h('tr',{key:item.id},[
+            h('td',[h('strong',{title:item.name,class:'document-approval-name'},item.name),h('small',item.category+(item.is_template?' · 模板':''))]),
+            h('td',item.owner_name||'成员 #'+item.owner_id),
+            h('td',[item.department_name||(item.scope_department?'部门 #'+item.scope_department:'全社团'),h('small',item.access==='admins'?'范围内管理员':'范围内成员')]),
+            h('td',item.create_time),
+            h('td',[previewButton(item.name,'/api/documents/'+item.id+'/preview','/api/documents/'+item.id+'/content'),
+              h('button',{type:'button',class:'primary',disabled:busy.value,onClick:()=>{approvalId.value=item.id;approvalDecision.value='approved';approvalReason.value=''}},'审核'),
+            ]),
+          ]))),
+        ])),
+        !list.length?h('p',{class:'empty'},'暂无待审批文件'):null,submissionControls.pagination(),
+        h(ElDialog,{modelValue:Boolean(current),'onUpdate:modelValue':value=>{if(!value&&!busy.value)approvalId.value=null},title:'文件审核',width:'min(640px,94vw)',class:'document-approval-dialog',closeOnClickModal:false},{default:()=>current?[
+          h('div',{class:'document-approval-summary'},[h('h3',current.name),h('dl',[
+            ['提交人',current.owner_name||'成员 #'+current.owner_id],['类别',current.category],['部门',current.department_name||(current.scope_department?'部门 #'+current.scope_department:'全社团')],['可见范围',current.access==='admins'?'范围内管理员':'范围内成员'],
+          ].map(([label,value])=>h('div',[h('dt',label),h('dd',value)]))),
+            previewButton(current.name,'/api/documents/'+current.id+'/preview','/api/documents/'+current.id+'/content'),
+          ]),
+          h('form',{onSubmit:event=>{event.preventDefault();if(approvalDecision.value==='rejected'&&!approvalReason.value.trim()){error.value='请填写驳回理由';return}run(async()=>{
+            await api('/documents/'+current.id+'/decision','PUT',{approved:approvalDecision.value==='approved',reason:approvalReason.value});approvalId.value=null;await refresh();notice.value='审批结果已保存'
+          })}},[
+            h('label',['审批结果',h('select',{value:approvalDecision.value,disabled:busy.value,onChange:event=>{approvalDecision.value=event.target.value}},[h('option',{value:'approved'},'批准'),h('option',{value:'rejected'},'驳回')])]),
+            h('label',['审核说明（驳回必填）',h('textarea',{value:approvalReason.value,required:approvalDecision.value==='rejected',maxlength:2000,disabled:busy.value,onInput:event=>{approvalReason.value=event.target.value}})]),
+            error.value?h('p',{role:'alert'},error.value):null,h('button',{class:'primary',disabled:busy.value},'提交文档审批'),
+          ]),
+        ]:[]}),
+      ])
+    }
+    function directoryFilters(){
+      return h('div', { class: 'directory-filter functional-panel' }, [
+        h('label', ['类别', h('select', { value: submissionCategory.value, onChange: event => { submissionCategory.value = event.target.value; submissionFolder.value = 'all'; submissionControls.reset() } },
+          [h('option', { value: '' }, '全部类别'), ...[...new Set([...categories.value.map(item => item.name), ...submissions.value.map(item => item.category)])].map(name => h('option', { value: name }, name))])]),
+        h('label', ['目录', h('select', { value: submissionFolder.value, onChange: event => { submissionFolder.value = event.target.value; submissionControls.reset() } }, [
+          h('option', { value: 'all' }, '全部目录'), h('option', { value: 'root' }, '类别根目录'),
+          ...folders.value.filter(item => !submissionCategory.value || item.category === submissionCategory.value).map(item => h('option', { value: item.id }, item.category + ' / ' + folderTrail(folders.value, item.id).map(item => item.name).join(' / '))),
+        ])]),
+        h('label', [h('input', { type: 'checkbox', checked: includeChildren.value, onChange: event => { includeChildren.value = event.target.checked; submissionControls.reset() } }), '包含子目录文件']),
       ])
     }
     function submissionList() {
@@ -228,18 +285,10 @@ export default {
       const reviewing = props.mode === 'document-approvals'
       const list = submissionControls.rows.value
       const labels = { pending: '待审批', approved: '已批准', rejected: '已驳回' }
+      if(reviewing)return approvalList(list)
       return h('section', { class: 'submission-panel compact-dashboard' }, [
         h('h2', deleting ? '文件删除' : reviewing ? '待审批文件' : '我的上传记录'),
-        h('div', { class: 'directory-filter functional-panel' }, [
-          h('label', ['类别', h('select', { value: submissionCategory.value, onChange: event => { submissionCategory.value = event.target.value; submissionFolder.value = 'all'; submissionControls.reset() } },
-            [h('option', { value: '' }, '全部类别'), ...[...new Set([...categories.value.map(item => item.name), ...submissions.value.map(item => item.category)])].map(name => h('option', { value: name }, name))])]),
-          h('label', ['目录', h('select', { value: submissionFolder.value, onChange: event => { submissionFolder.value = event.target.value; submissionControls.reset() } }, [
-            h('option', { value: 'all' }, '全部目录'), h('option', { value: 'root' }, '类别根目录'),
-            ...folders.value.filter(item => !submissionCategory.value || item.category === submissionCategory.value).map(item => h('option', { value: item.id }, item.category + ' / ' + folderTrail(folders.value, item.id).map(item => item.name).join(' / '))),
-          ])]),
-          h('label', [h('input', { type: 'checkbox', checked: includeChildren.value, onChange: event => { includeChildren.value = event.target.checked; submissionControls.reset() } }), '包含子目录文件']),
-          reviewing && props.account.role === 'president' ? folderCreation() : null,
-        ]),
+        directoryFilters(),
         submissionControls.controls('搜索文件名或类别'),
         deleting ? h('div', { class: 'document-delete-actions' }, [deletion.toolbar(list.filter(item => !item.is_plan_version)),
           button('勾选当前目录筛选结果', () => {
@@ -253,7 +302,7 @@ export default {
           }, { disabled: busy.value || !deletion.ids.value.length || deletion.ids.value.length > 100 })]) : null,
         deleting ? h('p', '删除后停止预览、下载与AI检索，保留记录。') : null,
         !list.length ? h('p', { class: 'empty' }, '暂无符合条件的文件') : null,
-        !reviewing ? h('div', { class: 'table-scroll compact-details document-record-table' }, h('table', [
+        h('div', { class: 'table-scroll compact-details document-record-table' }, h('table', [
           h('thead', h('tr', [...(deleting ? ['选择'] : []),'文件','类别 / 目录','状态','时间','操作'].map(label => h('th', label)))),
           h('tbody', list.map(item => h('tr', { key: item.id }, [
             deleting ? h('td', h('input', { type: 'checkbox', 'aria-label': '选择文件：' + item.name, disabled: busy.value || item.is_plan_version, checked: deletion.ids.value.includes(item.id), onChange: event => deletion.toggle(item.id, event.target.checked) })) : null,
@@ -266,27 +315,7 @@ export default {
                 run(async () => { await api('/documents/' + item.id, 'DELETE'); await refresh(); notice.value='文件已删除并撤出知识库' })
               }) : item.is_plan_version ? h('small','策划案版本需单独删除') : null]),
           ]))),
-        ])) :
-h('div', { class: 'document-submission-list compact-details' }, list.map(item => h('article', { key: item.id }, [
-          deleting ? h('label', [h('input', { type: 'checkbox', disabled: busy.value || item.is_plan_version, checked: deletion.ids.value.includes(item.id), onChange: event => deletion.toggle(item.id, event.target.checked) }), item.is_plan_version ? '策划案版本需单独删除' : '选择此文件']) : null,
-          h('h3', item.name), h('p', item.category + ' · ' + labels[item.approval_status] + ' · ' + item.create_time),
-          item.review_note ? h('p', { class: 'rejection-note' }, '审核说明：' + item.review_note) : null,
-          h('div', { class: 'document-actions' }, [previewButton(item.name, '/api/documents/' + item.id + '/preview', '/api/documents/' + item.id + '/content'),
-            h('a', { href: '/api/documents/' + item.id + '/content' }, '下载')]),
-          reviewing ? h('form', { onSubmit: event => {
-            event.preventDefault()
-            const values = new FormData(event.currentTarget)
-            run(async () => {
-              await api('/documents/' + item.id + '/decision', 'PUT', { approved: values.get('decision') === 'approved', reason: values.get('reason') })
-              await refresh(); notice.value = '审批结果已保存'
-            })
-          } }, [h('label', ['审批结果', h('select', { name: 'decision' }, [h('option', { value: 'approved' }, '批准'), h('option', { value: 'rejected' }, '驳回')])]),
-            h('label', ['审核说明（驳回必填）', h('textarea', { name: 'reason', maxlength: 2000 })]), h('button', { disabled: busy.value }, '提交文档审批')]) : null,
-          deleting && !item.is_plan_version ? button('删除文件', () => {
-            if (!window.confirm('确认删除「' + item.name + '」？文件将退出文档库和 AI 检索。')) return
-            run(async () => { await api('/documents/' + item.id, 'DELETE'); await refresh(); notice.value = '文件已删除并撤出知识库' })
-          }) : null,
-        ]))),
+        ])),
         submissionControls.pagination(),
       ])
     }

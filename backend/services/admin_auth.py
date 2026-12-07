@@ -79,9 +79,6 @@ def session_member(connection, token):
 
 
 def logout(connection, token):
+    """仅撤销当前后台会话；重复退出或无效令牌不影响其他会话。"""
     with connection:
-        # 继承默认授权的成员复用既有凭据；后台会话外键仍指向后台凭据表。
-        connection.execute("""INSERT INTO admin_credentials(id,username,password_hash)
-            SELECT id,username,password_hash FROM member_credentials WHERE id=?
-            AND NOT EXISTS(SELECT 1 FROM admin_credentials WHERE id=?)""",(account['id'],account['id']))
         connection.execute("DELETE FROM admin_sessions WHERE token_hash = ?", (digest(token),))

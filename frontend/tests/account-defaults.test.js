@@ -63,7 +63,7 @@ test('默认权限编辑按类别设置范围并带版本、原因及二次确�
   }
   const view=await mounted(Permissions);await view.refresh()
   nodes(view.render(),node=>node?.type==='button'&&text(node)==='全员默认')[0].props.onClick()
-  let tree=view.render();assert.match(text(tree),/个人自定义 → 部门默认 → 全员默认 → 原角色默认/)
+  let tree=view.render();assert.doesNotMatch(text(tree),/个人自定义 → 部门默认 → 全员默认 → 原角色默认/)
   nodes(tree,node=>node?.type==='select')[0].props.onChange({target:{value:'all'}})
   nodes(tree,node=>node?.type==='input'&&node.props.maxlength===1000)[0].props.onInput({target:{value:'社团统一查看'}})
   await nodes(view.render(),node=>node?.type==='button'&&text(node)==='保存默认权限')[0].props.onClick()
@@ -104,6 +104,9 @@ test('所有登录身份可打开本人账号设置，登录页提供微信和�
   const view=await mounted(Accounts);const markup=await renderToString(createSSRApp({render:view.render}))
   assert.match(markup,/修改账号名/);assert.match(markup,/修改密码/);assert.match(markup,/社长当前密码/)
   const login=await mounted(Login)
+  assert.equal(nodes(login.render(),node=>node?.type==='select').length,0)
+  assert.equal(nodes(login.render(),node=>node?.type==='h2'&&text(node)==='登录').length,1)
+  assert.doesNotMatch(text(login.render()),/管理员登录|成员策划案协作登录|登录入口/)
   nodes(login.render(),node=>node?.type==='button'&&text(node)==='忘记密码？')[0].props.onClick()
   assert.match(text(login.render()),/已绑定微信/);assert.match(text(login.render()),/一次性重置码/)
 })

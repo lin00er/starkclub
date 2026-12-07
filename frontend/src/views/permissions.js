@@ -25,10 +25,9 @@ export default{
     }
     function defaultEditor(){return h('div',{class:'functional-panel permission-default-editor'},[
       h('h3',defaultMode.value==='global'?'全员默认权限':'部门默认权限'),
-      h('p','生效顺序：个人自定义 → 部门默认 → 全员默认 → 原角色默认。社长身份不受默认策略影响；默认策略不会自动开通账号。'),
       defaultMode.value==='department'?h('label',['选择部门',h('select',{value:defaultScope.value,onChange:event=>loadDefault(event.target.value)},[h('option',{value:''},'请选择部门'),...defaults.value.departments.map(item=>h('option',{value:String(item.id)},item.name))])]):null,
       defaultScope.value?h('div',[
-        h('label',[h('input',{type:'checkbox',checked:defaultEnabled.value,onChange:event=>{defaultEnabled.value=event.target.checked;defaultDirty.value=true}}),'启用此默认策略（关闭则继承下一层；启用且不勾选任何权限表示不授予功能）']),
+        h('label',[h('input',{type:'checkbox',checked:defaultEnabled.value,onChange:event=>{defaultEnabled.value=event.target.checked;defaultDirty.value=true}}),'启用默认策略']),
         categoryTabs(),h('div',{class:'permission-options-scroll'},data.value.catalog.filter(item=>item.group===group.value).map(item=>h('div',{class:'permission-option'},[
           h('label',[h('input',{type:'checkbox',disabled:!defaultEnabled.value,checked:Boolean(defaultGrants.value[item.code]),onChange:event=>{defaultDirty.value=true;if(event.target.checked)defaultGrants.value[item.code]=item.globalOnly?'all':'department';else delete defaultGrants.value[item.code]}}),item.label]),
           defaultGrants.value[item.code]?h('select',{disabled:!defaultEnabled.value,value:defaultGrants.value[item.code],onChange:event=>{defaultGrants.value[item.code]=event.target.value;defaultDirty.value=true}},[!item.globalOnly?h('option',{value:'department'},'成员各自本部门'):null,h('option',{value:'all'},'全社团')]):null,
@@ -56,34 +55,36 @@ export default{
       await refresh();notice.value=result.message+'（'+result.count+'人）';chosen.value=[]
     }
     const button=(text,action,extra={})=>h('button',{type:'button',disabled:busy.value,onClick:action,...extra},text)
-    return()=>h('section',{class:'permission-workspace'},[
-      h('div',{class:'permission-intro'},[h('small','先选部门与同学，再展开一类权限。仅社长可保存。'),h('details',{class:'permission-boundary'},[h('summary','授权规则'),h('p','自定义替代继承默认；必要只读权限自动附带。批量时保留既有自定义授权；首次自定义仅获得所选功能及依赖。'),...data.value.locked.map(text=>h('p',text))])]),
-      h('div',{class:'document-actions'},[button('个人与批量授权',()=>{if(!defaultDirty.value||window.confirm('离开将丢弃未保存的默认权限编辑，是否继续？')){defaultMode.value='';defaultDirty.value=false}}),button('全员默认',()=>{if(loadDefault('global'))defaultMode.value='global'}),button('部门默认',()=>{if(loadDefault(''))defaultMode.value='department'})]),
-      defaultMode.value?defaultEditor():h('div',[
+    return()=>h('section',{class:'permission-workspace compact-dashboard'},[
+      h('div',{class:'permission-topbar'},[
+      h('div',{class:'permission-mode-tabs'},[button('个人与批量授权',()=>{if(!defaultDirty.value||window.confirm('离开将丢弃未保存的默认权限编辑，是否继续？')){defaultMode.value='';defaultDirty.value=false}},{'aria-pressed':!defaultMode.value}),button('全员默认',()=>{if(loadDefault('global'))defaultMode.value='global'},{'aria-pressed':defaultMode.value==='global'}),button('部门默认',()=>{if(loadDefault(''))defaultMode.value='department'},{'aria-pressed':defaultMode.value==='department'})]),
+      ]),
+      defaultMode.value?defaultEditor():h('div',{class:'permission-main compact-details'},[
       h('nav',{class:'permission-department-grid','aria-label':'部门卡片'},departments.value.map(item=>button([h('strong',item.name),h('small',members.value.filter(member=>String(member.department_id??'none')===item.id).length+' 位同学')],()=>{department.value=department.value===item.id?null:item.id},{class:['permission-department-card',{active:department.value===item.id}],'aria-pressed':department.value===item.id}))),
-      department.value===null?h('p',{class:'empty'},'请选择一个部门卡片，展开成员与权限配置。'):h('div',{class:'permission-compact-layout'},[
+      department.value===null?h('p',{class:'empty'},'请选择部门'):h('div',{class:'permission-compact-layout'},[
         h('aside',{class:'functional-panel permission-roster'},[
-          h('div',{class:'document-actions'},[button('批量授予同一权限',()=>{mode.value='batch'}),button('逐人配置',()=>{mode.value='single'})]),
+          h('h3','选择成员'),
+          h('div',{class:'document-actions'},[button('批量授予同一权限',()=>{mode.value='batch'},{'aria-pressed':mode.value==='batch'}),button('逐人配置',()=>{mode.value='single'},{'aria-pressed':mode.value==='single'})]),
           h('input',{type:'search',placeholder:'搜索本部门同学',value:search.value,onInput:event=>{search.value=event.target.value}}),
           mode.value==='batch'?h('div',{class:'bulk-toolbar'},[h('label',[h('input',{type:'checkbox',checked:visible.value.length>0&&visible.value.every(item=>chosen.value.includes(item.id)),onChange:event=>visible.value.forEach(item=>toggle(item.id,event.target.checked))}),'全选当前部门']),button('清空勾选',()=>{chosen.value=[]})]):null,
           h('div',{class:'permission-roster-scroll'},visible.value.map(item=>mode.value==='batch'?h('label',{class:['permission-person',{selected:chosen.value.includes(item.id)}]},[h('input',{type:'checkbox',checked:chosen.value.includes(item.id),onChange:event=>toggle(item.id,event.target.checked)}),h('span',{class:'roster-avatar'},Array.from(item.display_name)[0]),h('span',[h('strong',item.display_name),h('small',item.permission_source||(item.managed?'已有自定义权限':'继承默认权限'))])]):button([h('strong',item.display_name),h('small',item.permission_source||(item.managed?'自定义权限':'继承默认权限'))],()=>choose(item),{class:['permission-member',{active:selected.value?.id===item.id}]}))),
-          mode.value==='batch'?h('small','已选 '+chosen.value.length+' 人，可切换部门继续勾选；单批最多100人。'):null,
+          mode.value==='batch'?h('small','已选 '+chosen.value.length+' / 100 人'):null,
         ]),
         h('section',{class:'functional-panel permission-editor'},[
-          h('h3',mode.value==='batch'?'给多位同学授予一项权限':selected.value?selected.value.display_name+' 的权限':'请先选择一位同学'),
+          h('header',{class:'permission-editor-heading'},[h('h3','配置功能与范围'),h('span',mode.value==='batch'?'已选 '+chosen.value.length+' 人':selected.value?selected.value.display_name:'尚未选择成员')]),
           categoryTabs(),
           mode.value==='batch'?[
-            h('div',{class:'permission-options-scroll'},data.value.catalog.filter(item=>item.group===group.value).map(item=>h('label',{class:['permission-choice',{active:batchCode.value===item.code}]},[h('input',{type:'radio',name:'batchCode',checked:batchCode.value===item.code,onChange:()=>{batchCode.value=item.code;batchScope.value=item.globalOnly?'all':'department'}}),item.label,item.dependencies.length?h('small','附带必要只读权限'):null]))),
+            h('div',{class:'permission-options-scroll'},data.value.catalog.filter(item=>item.group===group.value).map(item=>h('label',{class:['permission-choice',{active:batchCode.value===item.code}]},[h('input',{type:'radio',name:'batchCode',checked:batchCode.value===item.code,onChange:()=>{batchCode.value=item.code;batchScope.value=item.globalOnly?'all':'department'}}),item.label]))),
             batchEntry.value?h('label',['授权范围',h('select',{value:batchScope.value,onChange:event=>{batchScope.value=event.target.value}},[!batchEntry.value.globalOnly?h('option',{value:'department'},'各自本部门'):null,h('option',{value:'all'},'全社团')])]):null,
 
           ]:selected.value?[
-            h('label',[h('input',{type:'checkbox',checked:managed.value,onChange:event=>{managed.value=event.target.checked;dirty.value=true}}),'使用自定义权限（取消则恢复继承默认）']),
+            h('label',[h('input',{type:'checkbox',checked:managed.value,onChange:event=>{managed.value=event.target.checked;dirty.value=true}}),'使用自定义权限']),
             h('div',{class:'permission-options-scroll'},data.value.catalog.filter(item=>item.group===group.value).map(item=>h('div',{class:'permission-option'},[
               h('label',[h('input',{type:'checkbox',disabled:!managed.value,checked:Boolean(grants.value[item.code]),onChange:event=>{dirty.value=true;if(event.target.checked)grants.value[item.code]=item.globalOnly||selected.value.department_id==null?'all':'department';else delete grants.value[item.code]}}),item.label]),
               grants.value[item.code]?h('select',{disabled:!managed.value,value:grants.value[item.code],'aria-label':item.label+'范围',onChange:event=>{grants.value[item.code]=event.target.value;dirty.value=true}},[!item.globalOnly&&selected.value.department_id!=null?h('option',{value:'department'},'仅本部门'):null,h('option',{value:'all'},'全社团')]):null,
             ]))),
           ]:null,
-          h('div',{class:'permission-save-bar'},[h('label',['变更原因',h('input',{value:reason.value,maxlength:1000,onInput:event=>{reason.value=event.target.value}})]),
+          h('div',{class:'permission-save-bar'},[h('label',['变更原因',h('input',{value:reason.value,placeholder:'填写本次授权的原因',maxlength:1000,onInput:event=>{reason.value=event.target.value}})]),
             button(mode.value==='batch'?'确认授予 '+chosen.value.length+' 位同学':'保存此成员权限',()=>run(async()=>{
               if(mode.value==='batch'){await saveBatch();return}
               if(!window.confirm('确认保存「'+selected.value.display_name+'」的权限？目标后台账号将退出，需要重新登录。'))return

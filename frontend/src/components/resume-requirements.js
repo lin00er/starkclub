@@ -53,17 +53,16 @@ export default {
       finally{busy.value=false}
     }
     return()=>h('section',{class:'resume-requirements-workspace','aria-label':'部门审阅要求',style:props.active?null:{display:'none'}},[
-      h('aside',{class:'resume-requirement-departments','aria-label':'选择要求所属部门'},[
-        h('h3','部门'),...departments.value.map(item=>h('button',{type:'button',key:item.id,disabled:busy.value,'aria-pressed':department.value===String(item.id),onClick:()=>{department.value=String(item.id);error.value='';notice.value=''}},[
-          h('strong',item.name),h('small',drafts.value[item.id]?'未保存':item.requirements?'已配置':'待配置'),
-        ])),
-      ]),
       h('form',{class:'resume-requirement-editor',onSubmit:event=>{event.preventDefault();save()}},[
-        h('header',[h('h3',current.value?current.value.name+' · 审阅要求':'审阅要求'),current.value?h('span',canEdit.value?'按项配置':'只读'):null]),
+        h('header',[
+          h('label',{class:'resume-department-field'},['部门',h('select',{'aria-label':'选择要求所属部门',value:department.value,disabled:busy.value,onChange:event=>{department.value=event.target.value;error.value='';notice.value=''}},departments.value.map(item=>h('option',{value:String(item.id),key:item.id},item.name+(drafts.value[item.id]?' · 未保存':''))))]),
+          h('span',canEdit.value?'必备 '+rows.value.filter(item=>item.kind==='required').length+' 项 · 优先 '+rows.value.filter(item=>item.kind==='preferred').length+' 项':'只读'),
+          canEdit.value&&current.value?h('button',{type:'button',onClick:()=>{drafts.value[department.value]=[...rows.value.map(row=>({...row})),{kind:'required',text:''}];notice.value=''},disabled:busy.value},'添加要求'):null,
+        ]),
         error.value?h('p',{role:'alert'},error.value):null,notice.value?h('p',{role:'status'},notice.value):null,
         loading.value?h('p',{role:'status'},'正在读取要求…'):null,
         current.value?[
-          h('div',{class:'resume-requirement-guide'},[h('span','必备项：逐项匹配并回溯证据'),h('span','优先项：加分参考，不单独否决')]),
+          h('div',{class:'resume-requirement-column-head','aria-hidden':'true'},[h('span','类型'),h('span','具体要求'),h('span','操作')]),
           h('div',{class:'resume-requirement-items'},rows.value.map((row,index)=>h('div',{class:'resume-requirement-row',key:index},[
             h('select',{'aria-label':'第'+(index+1)+'项类型',value:row.kind,disabled:!canEdit.value||busy.value,onChange:event=>edit(index,{kind:event.target.value})},[h('option',{value:'required'},'必备项'),h('option',{value:'preferred'},'优先项')]),
             h('textarea',{'aria-label':'第'+(index+1)+'项要求',value:row.text,readonly:!canEdit.value,disabled:busy.value,rows:2,maxlength:3000,placeholder:'例如：能提供本人独立完成的海报作品',onInput:event=>edit(index,{text:event.target.value.replace(/[\n；;]/g,' ')})}),
@@ -71,7 +70,6 @@ export default {
           ]))),
           !rows.value.length?h('p',{class:'empty-state'},'尚未配置审阅要求'):null,
           h('footer',[
-            canEdit.value?h('button',{type:'button',disabled:busy.value,onClick:()=>{drafts.value[department.value]=[...rows.value.map(row=>({...row})),{kind:'required',text:''}];notice.value=''}},'添加要求'):null,
             h('span',{class:text.value.length>3000?'requirement-limit-exceeded':''},text.value.length+' / 3000 字'),
             dirty.value?h('span','未保存'):null,
             canEdit.value?h('button',{type:'submit',class:'primary',disabled:busy.value||loading.value||!dirty.value||text.value.length>3000},busy.value?'正在保存…':'保存审阅要求'):null,

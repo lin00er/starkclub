@@ -15,7 +15,7 @@ export default{
   setup(props){
     const applications=ref([]),sessions=ref([]),selected=ref([]),session=ref(null),question=ref(''),busy=ref(false),error=ref(''),configured=ref(false),chat=ref(null)
     const extracted=ref(null),extracting=ref(false),extractionError=ref('')
-    const view=ref('chat'),requirementsRevision=ref(0)
+    const view=ref('screening'),requirementsRevision=ref(0)
     async function readResume(item){
       if(extracting.value)return
       extracting.value=true;extractionError.value=''
@@ -28,6 +28,13 @@ export default{
       {key:'status',label:'面试状态',value:item=>item.status,options:()=>Object.entries({applied:'待面试',interviewed:'已面试',accepted:'已录取',rejected:'未录取'})},
     ])
     controls.pageSize.value=10
+    function candidateControls(){
+      const fields=controls.controls('搜索姓名、部门或介绍').children
+      const count=Object.values(controls.selected.value).filter(Boolean).length
+      return h('div',{class:'resume-candidate-controls'},[
+        fields[0],h('details',{class:'resume-extra-filters'},[h('summary','部门 / 状态筛选'+(count?' · '+count+' 项':'')),h('div',{class:'list-controls'},fields.slice(1))]),
+      ])
+    }
     const names=computed(()=>session.value?.candidates.map(item=>item.display_name).join('、')||'')
     async function refresh(){
       const [rows,history,settings]=await Promise.all([api('/applications'),api('/recruitment-review-sessions'),api('/recruitment-reviews/current')])
@@ -49,7 +56,7 @@ export default{
       })
     }
     return()=>h('section',{class:'resume-review-workspace compact-dashboard'},[
-      h('nav',{class:'resume-review-tabs','aria-label':'简历审阅流程'},[['requirements','审阅要求'],['chat','对话审阅'],['screening','简历分组与人工审查']].map(([value,label])=>h('button',{type:'button','aria-pressed':view.value===value,onClick:()=>{view.value=value}},label))),
+      h('nav',{class:'resume-review-tabs','aria-label':'简历审阅流程'},[['requirements','审阅要求'],['screening','简历分组与人工审查'],['chat','对话审阅']].map(([value,label])=>h('button',{type:'button','aria-pressed':view.value===value,onClick:()=>{view.value=value}},label))),
       h(ResumeRequirements,{account:props.account,active:view.value==='requirements',revision:requirementsRevision.value,onSaved:()=>{extracted.value=null;run(refresh)}}),
       h(ResumeScreening,{applications:applications.value,configured:configured.value,style:view.value==='screening'?null:{display:'none'},onUpdated:()=>run(refresh),onConfigure:()=>{view.value='requirements'}}),
       error.value?h('p',{role:'alert'},error.value):null,
@@ -58,13 +65,17 @@ export default{
       !configured.value&&view.value!=='requirements'?h('p',{role:'status'},'请先在设置→模型API配置中保存聊天模型。简历仍可预览。'):null,
       h('div',{class:'resume-review-layout compact-details',style:view.value==='chat'?null:{display:'none'}},[
         h('aside',{class:'functional-panel resume-candidates'},[
-          h('header',{class:'resume-panel-heading'},[h('h3','候选人'),h('span',applications.value.length+' 人')]),h('details',{class:'resume-filters'},[h('summary','搜索与筛选面试者'),controls.controls('搜索姓名、部门或介绍')]),
+          h('header',{class:'resume-panel-heading'},[h('h3','候选人'),h('span',applications.value.length+' 人')]),candidateControls(),
           h('div',{class:'document-actions'},[h('span','已选 '+selected.value.length+' / 10 人'),h('button',{type:'button',disabled:busy.value,onClick:()=>{selected.value=[]}},'清空选择')]),
           h('div',{class:'resume-candidate-list'},controls.rows.value.map(item=>h('article',{class:['resume-candidate',{selected:selected.value.includes(item.id)}],key:item.id},[
-            h('label',[h('input',{type:'checkbox',checked:selected.value.includes(item.id),disabled:busy.value,onChange:event=>toggle(item.id,event.target.checked)}),h('span',{class:'resume-person-heading'},[h('strong',item.display_name),h('span',{class:'resume-department'},item.department_names?.join('、')||item.department_name||'未选部门')])]),
-            h('p',item.introduction||'未填写介绍'),h('div',{class:'resume-candidate-actions'},[item.attachment_id?previewButton('预览简历','/api/attachments/'+item.attachment_id+'?preview=true'):h('small','未上传附件'),
+            h('label',[h('input',{type:'checkbox',checked:selected.value.includes(item.id),disabled:busy.value,onChange:event=>toggle(item.id,event.target.checked)}),h('span',{class:'resume-person-heading'},[h('strong',{title:item.display_name},item.display_name),h('span',{class:'resume-department'},item.department_names?.join('、')||item.department_name||'未选部门')])]),
+            h('div',{class:'resume-candidate-actions'},[item.attachment_id?previewButton('预览简历','/api/attachments/'+item.attachment_id+'?preview=true'):h('small','未上传附件'),
             h('button',{type:'button',disabled:busy.value||extracting.value,onClick:()=>readResume(item)},'文字与部门要求')]),
-          ]))),controls.pagination(),
+          ]))),h('nav',{class:'resume-candidate-pagination','aria-label':'候选人分页'},[
+            h('span','共 '+controls.filtered.value.length+' 人 · '+Math.min(controls.page.value,Math.max(1,Math.ceil(controls.filtered.value.length/10)))+' / '+Math.max(1,Math.ceil(controls.filtered.value.length/10))+' 页'),
+            h('button',{type:'button',disabled:controls.page.value<=1,onClick:()=>{controls.page.value--}},'上一页'),
+            h('button',{type:'button',disabled:controls.page.value>=Math.ceil(controls.filtered.value.length/10),onClick:()=>{controls.page.value++}},'下一页'),
+          ]),
           h('button',{class:'primary',disabled:busy.value||!selected.value.length||!configured.value,onClick:()=>run(async()=>{
             if(question.value.trim()&&!window.confirm('开始新对话会保留当前历史，但不保留未发送的草稿，是否继续？'))return
             session.value=await api('/recruitment-review-sessions','POST',{applicationIds:selected.value});question.value='';sessions.value=await api('/recruitment-review-sessions')
@@ -72,7 +83,7 @@ export default{
           h('details',[h('summary','历史对话 · 最近30组'),...sessions.value.map(item=>h('button',{type:'button',disabled:busy.value,onClick:()=>run(async()=>{if(question.value.trim()&&!window.confirm('切换对话将清除未发送草稿，是否继续？'))return;session.value=await api('/recruitment-review-sessions/'+item.id);question.value=''})},'#'+item.id+' · '+item.candidates.map(person=>person.display_name).join('、')))]),
         ]),
         h('section',{class:'functional-panel resume-chat'},[
-          h('header',[h('div',{class:'resume-panel-heading'},[h('h3','AI 对话审阅'),session.value?h('span',session.value.candidates.length+' 人 · 第 '+session.value.revision+' 轮'):null]),session.value?h('details',{class:'resume-current-candidates'},[h('summary',{title:names.value},'本组候选人：'+names.value),h('div',{class:'resume-selected-cards'},session.value.candidates.map(item=>h('article',[h('strong',item.display_name),h('span',{class:'resume-department'},item.department_names?.join('、')||item.department_name||'未选部门'),item.attachment_id?previewButton('预览简历','/api/attachments/'+item.attachment_id+'?preview=true'):null])))]):null]),
+          h('header',[h('div',{class:'resume-panel-heading'},[h('h3','AI 对话审阅'),session.value?h('span',session.value.candidates.length+' 人 · 第 '+session.value.revision+' 轮'):null]),session.value?h('details',{class:'resume-current-candidates'},[h('summary',{title:names.value},'本组候选人：'+names.value),h('div',{class:'resume-selected-cards'},session.value.candidates.map(item=>h('article',[h('strong',{title:item.display_name},item.display_name),h('span',{class:'resume-department'},item.department_names?.join('、')||item.department_name||'未选部门'),item.attachment_id?previewButton('预览简历','/api/attachments/'+item.attachment_id+'?preview=true'):null])))]):null]),
           session.value?h('button',{class:'resume-match-action',type:'button',disabled:busy.value||!configured.value,onClick:()=>{
             if(question.value.trim()&&!window.confirm('将用部门要求匹配问题替换当前未发送草稿，是否继续？'))return
             question.value='请逐人对照各报名部门最新的独立招新要求，区分必备项和优先项，按部门汇总为合格、待判、不合格三类，列出要求、简历原文证据及页码/来源、完全匹配或部分匹配或待核实及理由；必备项完全匹配且证据可回溯才合格，优先项不一票否决；要求未设置或文字不足时待判，不评分排名、不决定录取，后续须人工确认。';send()

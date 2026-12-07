@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from .admin import Database, cookieName, failure, success
+from .admin import Database, cookieName, create_session, failure, success
 from .member_auth import PasswordLogin, create_password_session, member_session
 from .work import actor_for
 from .documents import fileTypes, storage_path, sizeLimit
@@ -40,6 +40,16 @@ def planning_login(body: PasswordLogin, request: Request, response: Response, db
     response.delete_cookie(cookieName)
     member = db.execute('SELECT id,role,department_id FROM members WHERE id=?', (result['data']['memberId'],)).fetchone()
     return success(planning_account(member))
+
+
+@router.post('/workspace-sessions')
+def workspace_login(body: PasswordLogin, request: Request, response: Response, db: Database):
+    """统一账号密码登录：服务端按真实身份和当前授权签发后台或成员协作会话。"""
+    result = create_session(body, request, response, db)
+    if getattr(result, 'status_code', None) == 401:
+        # 普通成员仍使用独立会话；不能由前端选择身份或提升后台权限。
+        return planning_login(body, request, response, db)
+    return result
 
 
 @router.get('/workspace-sessions/current')

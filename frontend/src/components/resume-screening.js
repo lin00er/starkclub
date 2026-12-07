@@ -112,7 +112,7 @@ export default {
       ]):null,
       h('div',{class:'screening-toolbar'},[
         h('label',['报名部门',h('select',{value:department.value,disabled:busy.value,onChange:event=>{department.value=event.target.value}},departments.value.map(([id,name])=>h('option',{value:id},name)))]),
-        h('button',{type:'button',onClick:()=>emit('configure')},'查看 / 配置审阅要求'),
+        h('button',{type:'button',onClick:()=>emit('configure')},'审阅要求'),
         h('a',{href:'#/recruitment/interviews'},'人员录用 →'),
       ]),
       h('details',{class:'screening-requirements-summary'},[h('summary',requirements.value?'当前部门审阅要求':'当前部门尚未配置审阅要求'),h('p',{class:'preserve-lines'},requirements.value||'暂无要求')]),

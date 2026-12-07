@@ -1,0 +1,13 @@
+/* 品牌配色不覆盖用户选择的森林或日落招新主题。 */
+:root { --ink:#252a3d; --muted:#6d768b; --line:#e5e8f0; --action:linear-gradient(135deg,#6962e2,#5149cd); font-family:"Inter Variable","PingFang SC","Microsoft YaHei",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+.recruitment-home.theme-violet { --brand:#5750d6; --tint:#eeecfb; --contrast:#d9eddf; background:#fafbfe; }
+.public-nav { padding-block:20px; border-bottom:1px solid #242c4410; }
+.public-nav .brand { gap:12px; font-size:18px; font-weight:700; letter-spacing:-.02em; }.public-nav .brand::before { display:none; }.public-nav .brand img { display:block; flex-shrink:0; }
+.public-nav nav a { color:#626b7e; }.public-nav nav a:hover { color:var(--brand); }.public-nav .motion-toggle { border-color:#e6e7ee; background:#fff; }
+.recruit-hero h1,.hero-club-name { letter-spacing:-.035em; }.hero-description { font-size:16px; line-height:1.9; }
+.recruitment-badge { padding:6px 12px; border-radius:7px; font-size:12px; letter-spacing:.04em; }
+.public-department { border-color:#e4e7ef; box-shadow:0 3px 16px #28315204; }.department-card-copy h3 { color:#30354a; }
+.public-department p { color:#747b8d; }.department-detail-dialog { border:1px solid #e6e8f0; box-shadow:0 24px 90px #252a3d30; }
+.recruitment-home .recruitment { border-color:#e5e8f0; box-shadow:0 10px 40px #30396b06; }
+.recruitment-home input:focus,.recruitment-home textarea:focus,.recruitment-home select:focus { outline:none; border-color:var(--brand); box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 10%,transparent); }
+@media(max-width:700px) { .public-nav .brand { font-size:16px; }.public-nav .brand img { width:32px; height:32px; } }

@@ -33,12 +33,12 @@ export const useSession = defineStore('admin-session', {
       this.ready = true
       this.error = '登录已失效，请重新登录'
     },
-    async login(username, password, memberAccess = false) {
+    async login(username, password) {
       if (this.busy) return false
       this.busy = true
       this.error = ''
       try {
-        this.account = await api(memberAccess ? '/planning-sessions' : '/admin-sessions', 'POST', { username, password })
+        this.account = await api('/workspace-sessions', 'POST', { username, password })
         this.ready = true
         return true
       } catch (failure) {

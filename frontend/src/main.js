@@ -5,6 +5,7 @@ import 'element-plus/dist/index.css'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/sora'
 import './style.css'
+import './theme.css'
 import { createAdminRouter } from './router/index.js'
 
 const pinia = createPinia()

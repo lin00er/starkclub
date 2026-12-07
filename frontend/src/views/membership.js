@@ -20,6 +20,7 @@ export default {
     const members = ref([])
     const applications = ref([])
     const recruitmentFields = ref([])
+    const applicationDetail = ref(null), enrollmentDrafts = ref({}), fieldsDraft = ref(null)
     const applicationsPage = props.mode.startsWith('recruitment')
     const selectedMember = ref(null)
     const tasks = ref([])
@@ -51,8 +52,8 @@ export default {
       (props.mode !== 'recruitment-interviews' || ['accepted','rejected'].includes(item.status) || item.qualified_department_ids?.length) &&
       (!route.query.id || String(item.id) === String(route.query.id))),
       item => [item.display_name, item.contact, item.introduction].join(' '), [
-        { key: 'status', label: '报名状态', value: item => props.mode === 'recruitment-interviews' && ['applied','interviewed'].includes(item.status) ? 'pending' : item.status,
-          options: () => props.mode === 'recruitment-interviews' ? [['pending', '待录用'], ['accepted', '已录取'], ['rejected', '未录取']] : [['applied', '待面试'], ['interviewed', '已面试'], ['accepted', '已录取'], ['rejected', '未录取']] },
+        ...(props.mode === 'recruitment-todos' ? [] : [{ key: 'status', label: '报名状态', value: item => props.mode === 'recruitment-interviews' && ['applied','interviewed'].includes(item.status) ? 'pending' : item.status,
+          options: () => props.mode === 'recruitment-interviews' ? [['pending', '待录用'], ['accepted', '已录取'], ['rejected', '未录取']] : [['applied', '待面试'], ['interviewed', '已面试'], ['accepted', '已录取'], ['rejected', '未录取']] }]),
         { key: 'department', label: '报名部门', value: item => props.mode==='recruitment-interviews'&&['applied','interviewed'].includes(item.status)?(item.qualified_department_ids||[]).map(String):item.department_ids?.length?item.department_ids.map(String):String(item.department_id??''),
           options: () => [...new Map(applications.value.flatMap(item=>(item.department_ids?.length?item.department_ids:[item.department_id]).filter(id=>id!=null).map((id,index)=>[String(id),item.department_names?.[index]||item.department_name]))).entries()] },
       ])
@@ -70,6 +71,7 @@ export default {
       applications.value = nextApplications
 
       recruitmentFields.value = nextFields
+      if (fieldsDraft.value === null) fieldsDraft.value = nextFields.map(field => (field.required ? '*' : '') + field.label).join('\n')
       const historyData = {}, failures = {}
       history.forEach((result, index) => {
         const [key, , , empty] = historyModules[index]
@@ -249,14 +251,28 @@ export default {
       const enrolling = props.mode === 'recruitment-todos'
       const entries = applicationControls.rows.value
       const labels = { applied: '待面试', interviewed: '已面试', accepted: '已录取', rejected: '未录取' }
-      return h('div', { class: '' }, [
+      const person = applicationDetail.value
+      const departmentNames = item => item.department_names?.join('、') || item.department_name || '未选部门'
+      const open = item => {
+        applicationDetail.value = item
+        if (!enrollmentDrafts.value[item.id]) enrollmentDrafts.value[item.id] = {
+          rosterId: '', college: item.college || '', major: item.major || '', duty: '',
+          departmentId: String(item.screened_department_ids ? JSON.parse(item.screened_department_ids)[0] || '' : item.department_id || ''),
+        }
+      }
+      return h('div', { class: 'compact-dashboard recruitment-list-workspace' }, [
         route.query.id ? h('a', { href: '#/' + route.meta.page.path }, '返回全部记录') : null,
-        applicationControls.controls('姓名、联系方式、自我介绍'),
-        collection ? h('form', { onSubmit: event => {
+        h('div', { class: 'recruitment-list-heading' }, [
+          h('strong', (enrolling ? '待入册 ' : '报名记录 ') + applicationControls.filtered.value.length + ' 人'),
+          collection ? h('div', { class: 'document-actions' }, [
+            h('a', { href: '/api/recruitment-archives/current' }, '批量下载简历 ZIP'),
+            command('导出报名表', () => exportTables('报名表', { 报名: applications.value.map(({department_ids,department_names,...item})=>({...item,意向部门:(department_names||[item.department_name]).filter(Boolean).join('、'),意向部门编号:(department_ids||[]).join('、')})) })),
+          ]) : null,
+        ]),
+        collection ? h('details', { class: 'recruitment-form-settings' }, [h('summary', '报名表问题设置'), h('form', { onSubmit: event => {
           event.preventDefault()
-          const value = new FormData(event.currentTarget).get('fields')
           run(async () => {
-            const fields = value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+            const fields = fieldsDraft.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
               .map(line => ({ label: line.replace(/^\*/, '').trim(), required: line.startsWith('*') }))
             await api('/recruitment-forms/current', 'PUT', { fields })
             await refresh()
@@ -264,39 +280,52 @@ export default {
           })
         } }, [
           h('label', ['自定义问题（每行一项，必填项以 * 开头）', h('textarea', {
-            name: 'fields', value: recruitmentFields.value.map(field => (field.required ? '*' : '') + field.label).join('\n'),
-          })]),
-          h('button', { disabled: busy.value }, '保存招新表单'),
-        ]) : null,
-        !entries.length ? h('p', enrolling ? '暂无待入册成员' : '暂无报名记录') : null, h('div', { class: '' }, entries.map(item => {
-        return h('article', { key: item.id }, [
-          h('h3', item.display_name + ' · ' + labels[item.status]),
-          h('p', item.contact),h('p',[item.college,item.major].filter(Boolean).join(' · ')), h('p', item.introduction),
-          ...Object.entries(JSON.parse(item.answers_json)).map(([label, value]) => h('p', { key: label }, label + ' · ' + value)),
-          item.department_name ? h('p', '意向部门：' + (item.department_names?.join('、')||item.department_name)) : null,
-          item.attachment_id ? [previewButton('简历', '/api/attachments/' + item.attachment_id + '?preview=true'), h('a', { href: '/api/attachments/' + item.attachment_id }, '下载简历')] : null,
-          enrolling ? h('form', { onSubmit: event => {
+            name: 'fields', value: fieldsDraft.value, disabled: busy.value, onInput: event => { fieldsDraft.value = event.target.value },
+          })]), h('button', { disabled: busy.value }, '保存招新表单'),
+        ])]) : null,
+        applicationControls.controls('姓名、联系方式、自我介绍'),
+        h('div', { class: 'compact-details compact-table-panel recruitment-records', tabindex: 0, role: 'region', 'aria-label': enrolling ? '入册待办列表' : '报名记录列表' }, [
+          h('table', [h('thead', h('tr', ['姓名', '意向部门', '学院 / 专业', '联系方式', enrolling ? '入册状态' : '报名状态', '操作'].map(label => h('th', label)))),
+            h('tbody', entries.map(item => h('tr', { key: item.id }, [
+              h('td', h('button', { type: 'button', class: 'table-link', onClick: () => open(item) }, item.display_name)),
+              h('td', departmentNames(item)), h('td', [item.college,item.major].filter(Boolean).join(' / ') || '—'),
+              h('td', item.contact || '—'), h('td', enrolling ? '待入册' : labels[item.status] || item.status),
+              h('td', h('button', { type: 'button', disabled: busy.value, onClick: () => open(item) }, enrolling ? '办理入册' : '查看资料')),
+            ]))),
+          ]), !entries.length ? h('p', { class: 'empty-state' }, enrolling ? '暂无待入册成员' : '暂无报名记录') : null,
+        ]), applicationControls.pagination(),
+        h(ElDialog, { modelValue: Boolean(person), 'onUpdate:modelValue': value => { if (!value && !busy.value) applicationDetail.value = null },
+          title: person ? person.display_name + (enrolling ? ' · 办理入册' : ' · 报名资料') : '报名资料', width: 'min(1000px,94vw)', top: '5vh',
+          class: ['recruitment-detail-dialog', enrolling ? 'enrollment-detail-dialog' : ''], closeOnClickModal: false, closeOnPressEscape: !busy.value, showClose: !busy.value,
+        }, { default: () => person ? [
+          h('section', { class: 'recruitment-person-details' }, [
+            h('dl', { class: 'hiring-facts' }, [['报名状态', labels[person.status]], ['意向部门', departmentNames(person)], ['学院 / 专业', [person.college,person.major].filter(Boolean).join(' / ') || '—'], ['联系方式', person.contact || '—']].map(([label,value]) => h('div', [h('dt',label), h('dd',value)]))),
+            h('h3', '自我介绍'), h('p', { class: 'preserve-lines' }, person.introduction || '未填写'),
+            ...Object.entries(JSON.parse(person.answers_json || '{}')).map(([label,value]) => h('div', [h('h3',label), h('p',{class:'preserve-lines'},String(value))])),
+            person.attachment_id ? h('div', { class: 'document-actions' }, [previewButton('预览简历', '/api/attachments/' + person.attachment_id + '?preview=true'), h('a', { href: '/api/attachments/' + person.attachment_id }, '下载简历')]) : null,
+            person.member_id ? h('p', '已转为成员') : null,
+          ]),
+          enrolling ? h('form', { class: 'enrollment-form', onSubmit: event => {
             event.preventDefault()
-            const values = Object.fromEntries(new FormData(event.currentTarget))
             run(async () => {
-              await api('/applications/' + item.id + '/members', 'POST', {
-                ...values, displayName: item.display_name, departmentId: Number(values.departmentId),
-              })
-              await refresh()
+              const values = enrollmentDrafts.value[person.id]
+              await api('/applications/' + person.id + '/members', 'POST', { ...values, displayName: person.display_name, departmentId: Number(values.departmentId) })
+              await refresh(); delete enrollmentDrafts.value[person.id]; applicationDetail.value = null
               notice.value = '已录入部门花名册'
             })
-          } }, [
-            ...[['id','rosterId'], ['学院','college'], ['专业','major'], ['部门职责','duty']].map(([label, name]) =>
-              h('label', { key: name }, [label, h('input', { name, required: true, maxlength: name === 'rosterId' ? 80 : 120 })])),
-            h('label', ['所处部门', h('select', { name: 'departmentId', required: true, value: item.screened_department_ids?JSON.parse(item.screened_department_ids)[0]:item.department_id || '' }, [
+          } }, [h('h3', '成员档案'),
+            ...[['成员编号','rosterId'], ['学院','college'], ['专业','major'], ['部门职责','duty']].map(([label,name]) => h('label', { key: name }, [label, h('input', {
+              name, value: enrollmentDrafts.value[person.id][name], required: true, disabled: busy.value, maxlength: name === 'rosterId' ? 80 : 120,
+              onInput: event => { enrollmentDrafts.value[person.id][name] = event.target.value },
+            })])),
+            h('label', ['所处部门', h('select', { name: 'departmentId', required: true, disabled: busy.value, value: enrollmentDrafts.value[person.id].departmentId, onChange: event => { enrollmentDrafts.value[person.id].departmentId = event.target.value } }, [
               h('option', { value: '' }, '请选择'),
-              ...departments.value.filter(dept=>!item.screened_department_ids||JSON.parse(item.screened_department_ids).includes(dept.id)).map(dept => h('option', { value: dept.id, key: dept.id }, dept.name)),
-            ])]),
-            h('button', { disabled: busy.value }, '确认入册'),
+              ...departments.value.filter(dept => !person.screened_department_ids || JSON.parse(person.screened_department_ids).includes(dept.id)).map(dept => h('option', { value: String(dept.id), key: dept.id }, dept.name)),
+            ])]), error.value ? h('p', { role: 'alert' }, error.value) : null,
+            h('button', { class: 'primary', disabled: busy.value }, busy.value ? '正在入册…' : '确认入册'),
           ]) : null,
-          item.member_id ? h('p', '已转为成员') : null,
-        ])
-      })), applicationControls.pagination()])
+        ] : [] }),
+      ])
     }
 
     function memberDetail(member) {
@@ -360,7 +389,7 @@ export default {
 
     return () => {
       const member = members.value.find(item => item.id === selectedMember.value)
-      return h('section', { class: { 'compact-dashboard': (!applicationsPage && !member) || props.mode === 'recruitment-interviews', 'preserve-dashboard': !applicationsPage && !member } }, [
+      return h('section', { class: { 'compact-dashboard': !member, 'preserve-dashboard': !applicationsPage && !member } }, [
       error.value ? h('p', { role: 'alert' }, error.value) : null,
 
       busy.value ? h('p', { role: 'status' }, '正在处理，请稍候…') : null,
@@ -380,10 +409,6 @@ export default {
         h('div', { class: 'compact-details', tabindex: 0, role: 'region', 'aria-label': '部门成员明细' }, h(DepartmentGroups, { rows: memberControls.rows.value, allRows: memberControls.filtered.value }, { default: ({ rows }) => memberList(rows) })), memberControls.pagination(),
       ] : null,
       applicationsPage ? [
-        props.mode === 'recruitment' ? [
-          h('a', { href: '/api/recruitment-archives/current' }, '批量下载简历 ZIP'),
-          command('导出报名表', () => exportTables('报名表', { 报名: applications.value.map(({department_ids,department_names,...item})=>({...item,意向部门:(department_names||[item.department_name]).filter(Boolean).join('、'),意向部门编号:(department_ids||[]).join('、')})) })),
-        ] : null,
         applicationList(),
       ] : null,
     ])

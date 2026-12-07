@@ -1,3 +1,4 @@
+import {filePicker} from '../components/upload-file.js'
 import { useBulkSelection, memberCards } from '../components/bulk-selection.js'
 import { useListControls } from '../components/list-controls.js'
 import { h, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -29,11 +30,15 @@ export default {
     const notice = ref('')
     const busy = ref(false)
     const manualAdd = ref(false)
+    const importName = ref('')
     const departmentImportOpen = ref(false)
     const mode = props.mode
     const eligibleMembers = () => members.value.filter(item => item.active && item.role === 'member' && !item.has_password_account)
     const rosterColumns = ['id', '姓名', '学院', '专业', '所处部门', '部门职责']
-    const accountControls = useListControls(eligibleMembers, item => item.display_name + ' ' + item.department)
+    const accountControls = useListControls(eligibleMembers, item => item.display_name + ' ' + item.department, [
+      { key:'department',label:'先选择部门',value:item=>String(item.department_id??'none'),
+        options:()=>[...new Map(eligibleMembers().map(item=>[String(item.department_id??'none'),item.department||item.department_name||'未分配部门'])).entries()] },
+    ])
     const removeControls = useListControls(() => members.value.filter(item => item.role !== 'president'), item => item.display_name + ' ' + item.department, [
       { key: 'department', label: '先选择部门', value: item => String(item.department_id ?? 'none'),
         options: () => [...new Map(members.value.filter(item => item.role !== 'president').map(item => [String(item.department_id ?? 'none'), item.department || item.department_name || '未分配部门'])).entries()] },
@@ -81,8 +86,8 @@ export default {
       if (credentials.pending()) throw new Error('请先导出当前批次初始账号，再开通下一批')
     }
 
-    function form(inputs, label, action) {
-      return h('form', { onSubmit: event => {
+    function form(inputs, label, action, className) {
+      return h('form', { class:className, onSubmit: event => {
         event.preventDefault()
         const values = new FormData(event.currentTarget)
         run(async () => { await action(values); await refresh() })
@@ -169,13 +174,34 @@ export default {
 
     function addView() {
       return [
-
-        uploadForm('roster-imports', '批量导入成员', rosterColumns),
-        h('button', { onClick: () => { manualAdd.value = !manualAdd.value }, 'aria-expanded': manualAdd.value },
-          manualAdd.value ? '收起手动新增' : '需要单独添加？手动新增成员'),
-        manualAdd.value ? h('h2', '手动新增') : null,
-        manualAdd.value ? form([
-          field('id', 'rosterId', { maxlength: 80 }), field('姓名', 'displayName', { maxlength: 80 }),
+        h('div',{class:'member-import-toolbar'},[
+          h('div',{class:'member-import-tabs',role:'group','aria-label':'成员添加方式'},[
+            h('button',{type:'button','aria-pressed':!manualAdd.value,onClick:()=>{manualAdd.value=false}},'Excel 批量导入'),
+            h('button',{type:'button','aria-pressed':manualAdd.value,onClick:()=>{manualAdd.value=true}},'手动新增成员'),
+          ]),
+        ]),
+        h('div',{class:'file-import-layout compact-details',style:manualAdd.value?{display:'none'}:null},[
+          h('section',{class:'import-template-panel'},[
+            h('h2','Excel 模板'),
+            h('div',{class:'import-template-fields'},rosterColumns.map((name,index)=>h('div',{key:name},[h('span',String(index+1).padStart(2,'0')),h('strong',name)]))),
+            h('button',{type:'button',disabled:busy.value,onClick:()=>template('批量导入成员模板',rosterColumns)},'下载 Excel 模板'),
+            h('p','成员编号按文本填写，保留前导零。'),
+          ]),
+          h('section',{class:'import-upload-panel'},[
+            h('h2','上传成员名单'),
+            form([
+              filePicker({title:'选择 Excel 文件',label:'Excel 文件',accept:'.xlsx',limit:'仅支持 .xlsx',disabled:busy.value,onChange:event=>{importName.value=event.target.files?.[0]?.name||''}}),
+              h('p',{class:'upload-file-name'},importName.value||'尚未选择文件'),
+            ],'批量导入',async values=>{
+              const result=await request('/roster-imports',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:values.get('file')})
+              notice.value='已导入 '+result.count+' 条成员记录'
+            },'file-import-form'),
+          ]),
+        ]),
+        h('section',{class:'member-manual-panel compact-details',style:manualAdd.value?null:{display:'none'}},[
+          h('header',[h('span',{class:'import-step'},'单个成员'),h('h2','填写成员资料')]),
+          form([
+          field('成员编号', 'rosterId', { maxlength: 80 }), field('姓名', 'displayName', { maxlength: 80 }),
           field('学院', 'college'), field('专业', 'major'), field('部门职责', 'duty'),
           h('label', ['所处部门', h('select', { name: 'departmentId', required: true }, [
             h('option', { value: '' }, '请选择'),
@@ -186,8 +212,8 @@ export default {
           payload.departmentId = Number(payload.departmentId)
           await api('/members', 'POST', payload)
           notice.value = '成员已入册'
-        }) : null,
-        h('p', [h('a', { href: '#/members/accounts' }, '前往开通系统账号')]),
+        },'member-manual-form'),
+        ]),
       ]
     }
 
@@ -198,7 +224,7 @@ export default {
         !busy.value && !eligibleMembers().length ? h('p', { class: 'empty' }, '暂无待开通账号的成员，可先导入成员或确认是否已开通。') : null,
         accountControls.controls('搜索姓名或部门'), bulk.toolbar(accountControls.rows.value),
         h('div', { class: 'compact-details member-choice-list', tabindex: 0, role: 'region', 'aria-label': '待开通账号成员' }, memberCards(accountControls.rows.value, bulk)), accountControls.pagination(),
-        h('button', { disabled: busy.value || credentials.pending() || !selected.value.length || selected.value.length > 100, onClick: () => run(async () => {
+        h('button', { class: 'primary member-batch-submit', disabled: busy.value || credentials.pending() || !selected.value.length || selected.value.length > 100, onClick: () => run(async () => {
           ensureExported()
           readCredentials(await api('/member-account-batches', 'POST', { memberIds: selected.value }))
           selected.value = []
@@ -211,7 +237,7 @@ export default {
       return [
         removeControls.controls('搜索成员或部门'), bulk.toolbar(removeControls.rows.value),
         h('div', { class: 'compact-details member-choice-list', tabindex: 0, role: 'region', 'aria-label': '可移除成员' }, memberCards(removeControls.rows.value, bulk)), removeControls.pagination(),
-        h('button', { disabled: busy.value || !selected.value.length || selected.value.length > 100, onClick: () => {
+        h('button', { class: 'danger member-batch-submit', disabled: busy.value || !selected.value.length || selected.value.length > 100, onClick: () => {
           const names = members.value.filter(item => selected.value.includes(item.id)).map(item => item.display_name).join('、')
           if (!window.confirm('确认移除所选 ' + selected.value.length + ' 位成员：' + names + '？历史记录将保留。')) return
           run(async () => {
@@ -261,9 +287,9 @@ export default {
       ]
     }
 
-    return () => h('section', { class: { 'compact-dashboard': ['departments','member-accounts','member-delete'].includes(mode), 'department-management': mode === 'departments' } }, [
+    return () => h('section', { class: { 'compact-dashboard': ['departments','member-add','member-accounts','member-delete'].includes(mode), 'department-management': mode === 'departments','member-import-page':mode==='member-add','file-import-page':mode==='member-add','member-selection-workspace':['member-accounts','member-delete'].includes(mode) } }, [
       error.value ? h('p', { role: 'alert' }, error.value) : null,
-      importErrors.value.length ? h('ul', { role: 'alert' }, importErrors.value.map((item, index) =>
+      importErrors.value.length ? h('ul', { role: 'alert',class:'member-import-errors' }, importErrors.value.map((item, index) =>
         h('li', { key: index }, '第 ' + item.row + ' 行：' + item.message))) : null,
       notice.value ? h('p', { role: 'status' }, notice.value) : null,
       busy.value ? h('p', { role: 'status' }, '正在处理，请稍候…') : null,

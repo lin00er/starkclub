@@ -1,3 +1,4 @@
+import {createPinia,setActivePinia} from 'pinia'
 import assert from 'node:assert/strict'
 import {test,afterEach}from'node:test'
 import {createSSRApp,h,provide,createRenderer,nextTick,reactive}from'vue'
@@ -15,6 +16,7 @@ import ResumeScreening from'../src/components/resume-screening.js'
 import AmapPicker from'../src/components/amap-picker.js'
 import {canOpen,pages}from'../src/router/pages.js'
 import Work,{localTime}from'../src/views/work.js'
+import Organization from'../src/views/organization.js'
 
 const originalFetch=globalThis.fetch,originalWindow=globalThis.window
 afterEach(()=>{globalThis.fetch=originalFetch;globalThis.window=originalWindow})
@@ -55,7 +57,7 @@ test('权限默认部门卡片，分类可展开并将同一权限一次授予�
   globalThis.fetch=async(path,options)=>{if(options?.method==='POST'){assert.equal(path,'/api/permission-batches');payload=JSON.parse(options.body);return reply({count:2,message:'保存成功'})}return reply(data)}
   const render=await renderPage(Permissions,'permissions');await render.refresh()
   assert.equal(find(render(),node=>node?.props?.class==='permission-options-scroll'),undefined)
-  find(render(),node=>node?.type==='button'&&node.props?.['aria-pressed']===false).props.onClick()
+  find(render(),node=>node?.type==='button'&&String(node.props?.class).includes('permission-department-card')).props.onClick()
   const selector=find(render(),node=>node?.type==='input'&&node.props?.type==='checkbox')
   selector.props.onChange({target:{checked:true}})
   find(render(),node=>node?.props?.name==='batchCode').props.onChange()
@@ -276,11 +278,15 @@ test('归还申请移除大屏但保留勾选与提交，归还情况只有数�
 
 test('文件审批删除目录说明标题但保留类别目录及文件审批',async()=>{
   const item={id:1,name:'文件.txt',category:'会议记录',folder_id:null,can_review:true,approval_status:'pending'}
-  globalThis.fetch=async path=>reply(path==='/api/document-submissions'?[item]:[])
+  globalThis.fetch=async path=>reply(path==='/api/document-submissions'?[item,{...item,id:2,name:'策划案版本.pdf',is_plan_version:true}]:[])
   const render=await renderPage(Documents,'document-approvals');await render.refresh()
   assert.equal(find(render(),node=>node?.children==='按目录查找'),undefined)
   assert.ok(find(render(),node=>node?.type==='label'&&node.children[0]==='目录'))
-  assert.ok(find(render(),node=>node?.type==='button'&&node.children==='提交文档审批'))
+  assert.equal(find(render(),node=>node?.type==='tbody').children.length,1)
+  assert.equal(find(render(),node=>node?.type==='button'&&node.children==='提交文档审批'),undefined)
+  find(render(),node=>node?.type==='button'&&node.children==='审核').props.onClick()
+  const dialog=find(render(),node=>node?.props?.class==='document-approval-dialog')
+  assert.ok(find(dialog.children.default(),node=>node?.type==='button'&&node.children==='提交文档审批'))
 })
 
 test('紧凑统计合并其他分类保留合计，完整详情使用全部分类',async()=>{
@@ -313,4 +319,42 @@ test('文件上传与本人上传记录分开，删除按行核对并保留确�
   confirmed=true;button().props.onClick();await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(writes,['/api/documents/1'])
   assert.equal(canOpen(pages.find(page=>page.name==='document-uploads'),{role:'member',permissions:{'documents.read':'department'}}),false)
   assert.equal(canOpen(pages.find(page=>page.name==='document-uploads'),{role:'member',permissions:{'documents.upload':'department'}}),true)
+})
+
+
+test('账号开通按部门筛选待开通成员，已开通和离职人员不进入结果',async()=>{
+  setActivePinia(createPinia())
+  const members=[{id:1,display_name:'宣传甲',department_id:1,department:'宣传部',role:'member',active:true,has_password_account:false},
+    {id:2,display_name:'技术乙',department_id:2,department:'技术部',role:'member',active:true,has_password_account:false},
+    {id:3,display_name:'技术已开通',department_id:2,department:'技术部',role:'member',active:true,has_password_account:true}]
+  globalThis.fetch=async path=>reply(path==='/api/members'?members:[])
+  const render=await renderPage(Organization,'member-accounts');await render.refresh()
+  const select=find(render(),node=>node?.type==='label'&&node.children[0]==='先选择部门').children[1]
+  select.props.onChange({target:{value:'2'}})
+  const rows=find(render(),node=>node?.props?.['aria-label']==='待开通账号成员')
+  const markup=await renderToString(createSSRApp({render:()=>rows}))
+  assert.match(markup,/技术乙/);assert.doesNotMatch(markup,/宣传甲|技术已开通/)
+})
+
+test('文件审核驳回必填，失败保留意见，成功后关闭详情并刷新列表',async()=>{
+  const records=[{id:9,name:'活动记录.pdf',category:'会议记录',owner_id:2,owner_name:'测试提交人',department_name:'技术部',can_review:true,approval_status:'pending'}]
+  const writes=[];let fail=true
+  globalThis.fetch=async(path,options={})=>{
+    if(options.method==='PUT'){writes.push(JSON.parse(options.body));if(fail)return new Response(JSON.stringify({code:409,msg:'状态冲突'}),{status:409});records[0].approval_status='rejected';return reply(null)}
+    return reply(path==='/api/document-submissions'?records:[])
+  }
+  const render=await renderPage(Documents,'document-approvals');await render.refresh()
+  find(render(),node=>node?.children==='审核').props.onClick()
+  const dialog=()=>find(render(),node=>node?.props?.class==='document-approval-dialog')
+  const body=()=>dialog().children.default()
+  find(body(),node=>node?.type==='select').props.onChange({target:{value:'rejected'}})
+  const submit=()=>find(body(),node=>node?.type==='form').props.onSubmit({preventDefault(){}})
+  submit();await nextTick();assert.equal(writes.length,0)
+  find(body(),node=>node?.type==='textarea').props.onInput({target:{value:'请补充活动日期'}})
+  submit();await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(find(body(),node=>node?.type==='textarea').props.value,'请补充活动日期')
+  assert.ok(find(body(),node=>node?.props?.role==='alert'&&node.children==='状态冲突'))
+  fail=false;submit();await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(writes.at(-1),{approved:false,reason:'请补充活动日期'})
+  assert.equal(dialog().props.modelValue,false);assert.equal(find(render(),node=>node?.type==='tbody').children.length,0)
 })

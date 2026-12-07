@@ -37,7 +37,7 @@ test('部门草稿切换与刷新不串写，保存需确认，失败保留，�
   const props=reactive({account:{role:'president'},active:true,revision:0})
   const {render,events}=await mount(props)
   get(render,'第1项要求').props.onInput({target:{value:'独立摄影作品'}})
-  const choose=name=>find(render(),node=>node?.type==='button'&&Array.isArray(node.children)&&node.children[0]?.children===name).props.onClick()
+  const choose=name=>{const select=get(render,'选择要求所属部门');const option=select.children.find(node=>node.children.startsWith(name));select.props.onChange({target:{value:option.props.value}})}
   choose('技术部');assert.equal(get(render,'第1项要求').props.value,'程序作品')
   choose('宣传部');assert.equal(get(render,'第1项要求').props.value,'独立摄影作品')
   props.revision++;await nextTick();await new Promise(resolve=>setImmediate(resolve))

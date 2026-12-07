@@ -4,6 +4,7 @@ import{createPinia}from'pinia'
 import{createAdminRouter}from'../../src/router/index.js'
 import{useSession}from'../../src/store/session.js'
 import'../../src/style.css'
+import'../../src/theme.css'
 import'element-plus/dist/index.css'
 import{RouterView}from'vue-router'
 import{taskPresets}from'../../src/components/task-presets.js'
@@ -21,6 +22,7 @@ apps.forEach((item,index)=>{item.qualified_department_ids=index===0?[item.depart
 apps[0].introduction+='\n'+('合成经历：参与校内活动拍摄，负责沟通及素材整理。'.repeat(80))
 const screeningRecords=apps.slice(0,6).map((item,index)=>({applicationId:item.id,name:item.display_name,departmentId:item.department_id,departmentName:item.department_name,status:item.status,materialHash:'a'.repeat(64),revision:1,aiStatus:['qualified','pending','unqualified'][index%3],humanStatus:index===0?'qualified':null,humanNote:index===0?'人工已核对摄影作品':'',reviewerName:index===0?'测试审核人':null,stale:false,aiNote:'合成审阅建议，待人工核对原件',evidence:[{requirement:'掌握摄影构图',outcome:index%3===2?'contradicted':'supported',source:'第1页 · OCR',quote:'参与迎新活动拍摄',reason:'合成证据展示，仅用于交互验收'}]}))
 screeningRecords.forEach((item,index)=>{
+ item.requirements='必备：掌握摄影构图\n优先：能提供活动拍摄作品'
   Object.assign(item.evidence[0],{kind:'required',traceStatus:'verified',outcome:['supported','partial','contradicted'][index%3],location:{page:1,method:'ocr'}})
   item.assessment={required:{total:1,matched:index%3===0?1:0,partial:index%3===1?1:0,contradicted:index%3===2?1:0,unknown:0,traceable:1},preferred:{total:1,matched:0,traceable:0}}
 })
@@ -89,7 +91,7 @@ window.fetch=async(path,options={})=>{
  if(path==='/api/my-todos')return jsonReply({tasks:demoTasks,activities:demoActivities,loans:[],returns:[],disposals:[],documents:[],expenses:demoExpenses.map(item=>({...item,title:item.purpose})),reviewHistory:[],pendingReviews:[{id:3,kind:'报销',title:'演示·活动材料待审',path:'/reimbursements/review?id=3'}]})
  if(path==='/api/inventory-disposal-requests')return jsonReply(Array.from({length:25},(_,i)=>({id:i+1,resource_name:'演示器材'+i,quantity:2,reason:'器材磨损，需核对',department_name:'宣传部',display_name:'演示成员',status:'pending',can_review:true})))
  if(path==='/api/department-dashboard')return jsonReply(demoDepartmentRequirements)
- if(path==='/api/document-submissions')return jsonReply(Array.from({length:45},(_,i)=>({id:7001+i,owner_id:i%2?2:1,name:'演示会议记录'+(i+1)+'.txt',category:'会议记录',folder_id:null,can_delete:true,can_review:true,approval_status:'pending',create_time:'2026-12-01'})))
+ if(path==='/api/document-submissions')return jsonReply(Array.from({length:45},(_,i)=>({id:7001+i,owner_id:i%2?2:1,owner_name:i%2?'演示成员':'演示社长',department_name:i%2?'技术部':'宣传部',scope_department:i%2?2:1,access:'members',name:'演示会议记录'+(i+1)+'.txt',category:'会议记录',folder_id:null,can_delete:true,can_review:true,approval_status:'pending',create_time:'2026-12-01'})))
  if(path==='/api/documents')return jsonReply(Array.from({length:35},(_,i)=>({id:8001+i,name:i===0?'演示预览甲.pdf':i===1?'演示预览乙.docx':'演示会议记录'+(i+1)+'.txt',category:'会议记录',folder_id:null,is_template:0,content_type:i===0?'application/pdf':i===1?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'text/plain',size:256,approval_status:'approved',owner_id:1,access:'members',can_delete:true})))
  if(path==='/api/document-folders')return jsonReply([])
  if(path==='/api/recruitment-forms/current')return jsonReply([])

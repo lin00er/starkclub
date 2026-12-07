@@ -37,6 +37,7 @@ test('会话过期清理身份，上传统一处理，登录密码错误不触�
   assert.equal(session.ready, true)
   await assert.rejects(request('/roster-imports', { method: 'POST', body: new Uint8Array() }), { status: 401 })
   await assert.rejects(api('/admin-sessions', 'POST', { username: 'x', password: 'wrong' }), { status: 401 })
+  await assert.rejects(api('/workspace-sessions', 'POST', { username: 'x', password: 'wrong' }), { status: 401 })
   assert.equal(count, 2)
 })
 
@@ -296,7 +297,7 @@ test('物资废弃申请开放给部长，审核权限集中到权限分配', ()
 test('活动与任务导航分开，成员协作入口开放策划案和本人账号设置', () => {
   assert.deepEqual(sections.find(section => section.label === '活动管理').pages.map(page => page.name), ['activities', 'activity-details', 'check-in-management', 'activity-create', 'activity-plan-upload', 'activity-plan-review'])
   assert.deepEqual(sections.find(section => section.label === '任务管理').pages.map(page => page.name), ['task-assign', 'tasks'])
-  assert.deepEqual(pages.filter(page => canOpen(page, { id: 3, role: 'member', planningOnly: true })).map(page => page.name), ['account-settings','activity-plan-upload','activity-plan-review'])
+  assert.deepEqual(pages.filter(page => canOpen(page, { id: 3, role: 'member', planningOnly: true })).map(page => page.name), ['activity-plan-upload','activity-plan-review','account-settings'])
   assert.equal(canOpen(pages.find(page => page.name === 'activity-plan-review'), { role: 'department_admin' }), true)
 })
 
@@ -326,13 +327,28 @@ test('成员登录使用独立会话，刷新恢复协作身份，退出撤销�
     calls.push([path, options.method])
     return reply({ id: 3, role: 'member', planningOnly: true })
   }
-  assert.equal(await session.login('member', 'password', true), true)
-  assert.equal(calls[0][0], '/api/planning-sessions')
+  assert.equal(await session.login('member', 'password'), true)
+  assert.equal(calls[0][0], '/api/workspace-sessions')
   session.ready = false
   await session.restore()
   assert.equal(calls[1][0], '/api/workspace-sessions/current')
   assert.equal(await session.logout(), true)
   assert.deepEqual(calls[2], ['/api/planning-sessions/current', 'DELETE'])
+})
+
+test('后台退出失败保留当前身份，重试成功清理会话及助手内存', async () => {
+  setActivePinia(createPinia())
+  const session=useSession(),assistant=useAssistantChat(),calls=[]
+  session.account={id:1,role:'president'};session.ready=true
+  assistant.draft='未发送草稿'
+  globalThis.fetch=async(path,options)=>{calls.push([path,options.method]);return new Response('Internal Server Error',{status:500})}
+  assert.equal(await session.logout(),false)
+  assert.equal(session.account.id,1);assert.equal(assistant.draft,'未发送草稿')
+  assert.equal(session.busy,false);assert.match(session.error,/服务返回异常/)
+  globalThis.fetch=async(path,options)=>{calls.push([path,options.method]);return reply(null)}
+  assert.equal(await session.logout(),true)
+  assert.equal(session.account,null);assert.equal(assistant.draft,'');assert.equal(session.error,'')
+  assert.deepEqual(calls,[['/api/admin-sessions/current','DELETE'],['/api/admin-sessions/current','DELETE']])
 })
 
 async function renderWorkspace(component, mode, path) {
@@ -417,7 +433,8 @@ test('导入成员与账号开通为独立二级页面，导入不再附带开�
   }
   assert.equal(canOpen(pages.find(page => page.name === 'member-accounts'), { role: 'member', planningOnly: true }), false)
   const imports = await renderWorkspace(Organization, 'member-add', '/members/add')
-  assert.match(imports, /批量导入成员/)
+  assert.match(imports, /上传成员名单/)
+  assert.doesNotMatch(imports, /href=/)
   assert.match(imports, /手动新增成员/)
   assert.doesNotMatch(imports, /createAccounts|开通所选账号/)
   const accounts = await renderWorkspace(Organization, 'member-accounts', '/members/accounts')

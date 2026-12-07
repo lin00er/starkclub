@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import Notifications, { notificationTarget } from '../src/components/notifications.js'
 import Knowledge from '../src/views/knowledge.js'
 import Membership from '../src/views/membership.js'
+import RecruitmentSettings from '../src/views/recruitment-settings.js'
 import MemberProgress, { memberProgress } from '../src/components/member-progress.js'
 import DepartmentGroups from '../src/components/department-groups.js'
 import Plans from '../src/views/activity-plans.js'
@@ -314,7 +315,9 @@ test('收集、面试及入册页面各自保留现役流程，独立审阅路�
   assert.equal(nodes(interview.render(),n=>n?.props?.name==='fields').length,0)
   const todo=await view(Membership,'recruitment-todos');await todo.refresh()
   assert.match(text(todo.render()),/已录取丙/);assert.doesNotMatch(text(todo.render()),/待面试甲|已面试乙/)
-  assert.match(text(todo.render()),/确认入册/)
+  assert.match(text(todo.render()),/办理入册/)
+  findButton(todo.render,'办理入册').props.onClick()
+  assert.match(text(nodes(todo.render(),n=>n?.type?.name==='ElDialog')[0].children.default()),/确认入册/)
   assert.ok(!reads.some(path=>path.includes('recruitment-reviews')))
 })
 
@@ -365,4 +368,75 @@ test('报销审核按行进入详情，失败保留表单、驳回必填且成�
   await submit();assert.equal(writes,0);assert.match(text(page.render()),/驳回必须填写/)
   values={status:'approved',reason:'凭证已核实'};await submit();assert.equal(writes,1);assert.ok(body());assert.match(text(page.render()),/单据已变化/)
   fail=false;await submit();assert.equal(writes,2);assert.equal(body(),undefined);assert.match(text(page.render()),/审核结果已保存/)
+})
+
+
+test('入册详情按人保留草稿、失败不关闭且只提交所选人的合格部门',async()=>{
+  const applications=[{id:31,display_name:'候选甲',status:'accepted',answers_json:'{}',department_id:1,screened_department_ids:'[2]',college:'信息学院',major:'软件工程'},
+    {id:32,display_name:'候选乙',status:'accepted',answers_json:'{}',department_id:1,screened_department_ids:'[1]'}]
+  const writes=[];let fail=true
+  globalThis.fetch=async(path,options={})=>{
+    if(options.method==='POST'){
+      writes.push({path,body:JSON.parse(options.body)})
+      if(fail)return new Response(JSON.stringify({code:409,msg:'请核对部门'}),{status:409})
+      applications[0].member_id=99;return reply(null)
+    }
+    return reply(path==='/api/applications'?applications:path==='/api/departments'?[{id:1,name:'宣传部'},{id:2,name:'技术部'}]:[])
+  }
+  const page=await view(Membership,'recruitment-todos');await page.refresh()
+  const dialog=()=>nodes(page.render(),n=>n?.type?.name==='ElDialog')[0]
+  const content=()=>dialog().children.default()
+  const input=name=>nodes(content(),n=>n?.props?.name===name)[0]
+  findButton(page.render,'办理入册').props.onClick()
+  assert.deepEqual(input('departmentId').children.map(n=>n.props.value),['','2'])
+  assert.equal(input('college').props.value,'信息学院')
+  input('rosterId').props.onInput({target:{value:'00031'}})
+  input('duty').props.onInput({target:{value:'开发'}})
+  dialog().props['onUpdate:modelValue'](false)
+  nodes(page.render(),n=>n?.type==='button'&&text(n)==='办理入册')[1].props.onClick()
+  assert.equal(input('rosterId').props.value,'')
+  dialog().props['onUpdate:modelValue'](false)
+  findButton(page.render,'办理入册').props.onClick()
+  assert.equal(input('rosterId').props.value,'00031')
+  const submit=()=>nodes(content(),n=>n?.type==='form')[0].props.onSubmit({preventDefault(){}})
+  submit();await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(dialog().props.modelValue,true);assert.match(text(content()),/请核对部门/)
+  assert.equal(input('rosterId').props.value,'00031')
+  fail=false;submit();await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(writes.at(-1),{path:'/api/applications/31/members',body:{rosterId:'00031',college:'信息学院',major:'软件工程',duty:'开发',departmentId:2,displayName:'候选甲'}})
+  assert.equal(dialog().props.modelValue,false)
+  assert.equal(nodes(page.render(),n=>n?.type==='tbody')[0].children.length,1)
+})
+
+test('招新设置分类和预览切换保留独立草稿，其他配置保存不覆盖草稿',async()=>{
+  const source={settings:{headline:'原始标题',subtitle:'介绍',theme:'violet',departmentStyle:'cards',teamStyle:'carousel',activityStyle:'cards'},departments:[{id:1,name:'技术部',introduction:'技术介绍',highlights:'作品',style:'inherit',published:true},{id:2,name:'宣传部',introduction:'宣传介绍',highlights:'摄影',style:'inherit',published:true}],albums:[],activities:[]}
+  const writes=[];let fail=true
+  globalThis.fetch=async(path,options={})=>{
+    if(options.method==='PUT'){
+      writes.push({path,body:JSON.parse(options.body)})
+      if(fail)return new Response(JSON.stringify({code:409,msg:'保存冲突'}),{status:409})
+      if(path.endsWith('/1'))Object.assign(source.departments[0],JSON.parse(options.body))
+      return reply(null)
+    }
+    return reply(source)
+  }
+  const page=await view(RecruitmentSettings,'recruitment-settings');await page.refresh()
+  const fields=()=>nodes(page.render(),n=>n?.props?.name==='headline')[0]
+  fields().props.onInput({target:{value:'未保存标题'}})
+  findButton(page.render,'部门介绍').props.onClick();findButton(page.render,'整体样式').props.onClick()
+  assert.equal(fields().props.value,'未保存标题')
+  findButton(page.render,'展开样式预览').props.onClick();assert.equal(fields().props.value,'未保存标题')
+  const departmentForms=()=>nodes(page.render(),n=>n?.type==='form'&&nodes(n,v=>v?.props?.name==='introduction').length)
+  nodes(departmentForms()[0],n=>n?.props?.name==='introduction')[0].props.onInput({target:{value:'部门草稿'}})
+  nodes(departmentForms()[1],n=>n?.props?.name==='introduction')[0].props.onInput({target:{value:'另一个部门草稿'}})
+  const values=new Map([['introduction','部门草稿'],['highlights','作品'],['style','inherit'],['published','on']])
+  globalThis.FormData=class{constructor(){return values}}
+  const submit=()=>departmentForms()[0].props.onSubmit({preventDefault(){},currentTarget:{reset(){}}})
+  submit();await new Promise(resolve=>setImmediate(resolve))
+  assert.match(text(page.render()),/保存冲突/)
+  assert.equal(nodes(departmentForms()[0],n=>n?.props?.name==='introduction')[0].props.value,'部门草稿')
+  fail=false;submit();await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(fields().props.value,'未保存标题')
+  assert.equal(nodes(departmentForms()[1],n=>n?.props?.name==='introduction')[0].props.value,'另一个部门草稿')
+  assert.equal(writes.at(-1).path,'/api/recruitment-departments/1')
 })

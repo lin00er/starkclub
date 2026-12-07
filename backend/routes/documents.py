@@ -34,7 +34,11 @@ def storage_path(key):
 def visible_documents(db, actor, documentId=None, category=None, reviewAccess=False):
     """列表、预览和下载共用角色及部门规则。"""
     return db.execute(
-        """SELECT d.*, COALESCE(a.department_id,d.department_id) AS scope_department FROM documents d LEFT JOIN activities a ON a.id = d.activity_id
+        """SELECT d.*, COALESCE(a.department_id,d.department_id) AS scope_department,
+           uploader.display_name AS owner_name, scope.name AS department_name
+           FROM documents d LEFT JOIN activities a ON a.id = d.activity_id
+           LEFT JOIN members uploader ON uploader.id=d.owner_id
+           LEFT JOIN departments scope ON scope.id=COALESCE(a.department_id,d.department_id)
            WHERE (d.access = 'members' OR ? IN ('president','department_admin'))
              AND (COALESCE(a.department_id,d.department_id) IS NULL OR ? = 'president' OR COALESCE(a.department_id,d.department_id) =
                   (SELECT department_id FROM members WHERE id = ?))
@@ -79,7 +83,7 @@ def document_submissions(request: Request, db: Database):
     actor, error = admin(request, db)
     if error is not None:
         return error
-    fields = ('id','name','category','folder_id','approval_status','review_note','owner_id','is_template','create_time','access','activity_id','scope_department')
+    fields = ('id','name','category','folder_id','approval_status','review_note','owner_id','owner_name','department_name','is_template','create_time','access','activity_id','scope_department')
     return success([{key: row[key] for key in fields} | {'can_review': document_manage_allowed(db, actor, row,'documents.review'),
                     'can_delete': document_manage_allowed(db, actor, row,'documents.delete'),
                     'is_plan_version': bool(db.execute('SELECT 1 FROM activity_plan_versions WHERE document_id=?', (row['id'],)).fetchone())} for row in visible_documents(db, actor, reviewAccess=True)])

@@ -14,6 +14,7 @@ import { previewButton } from '../components/file-preview.js'
 import { statusBadge } from '../components/status-badge.js'
 import { useBulkSelection } from '../components/bulk-selection.js'
 import {hasFeature} from '../components/feature-access.js'
+import {filePicker} from '../components/upload-file.js'
 
 const loanStatuses = { pending: '待审批', approved: '借用中', rejected: '已退回', returned: '已归还' }
 const formatTime = value => value ? new Date(value * 1000).toLocaleString() : '历史记录未填写'
@@ -33,6 +34,7 @@ export default {
     const inventory = ref([]), loans = ref([]), departments = ref([])
     const busy = ref(false), error = ref(''), notice = ref(''), errors = ref([])
     const stockEditor = ref(false)
+    const importName=ref('')
     const activeSubmission = ref(''), borrowItems=ref([{key:1,resourceId:'',quantity:1}]);let borrowKey=1
     const owner = hasFeature(props.account,'inventory.manage',props.account.role === 'president')
     const route = useRoute()
@@ -65,8 +67,8 @@ export default {
     function button(label, action) {
       return h('button', { type: 'button', disabled: busy.value, onClick: () => run(action) }, label)
     }
-    function form(children, label, action) {
-      return h('form', { onSubmit: event => {
+    function form(children, label, action, className) {
+      return h('form', { class:className,onSubmit: event => {
         event.preventDefault()
         activeSubmission.value = label
         const element = event.currentTarget, values = new FormData(element)
@@ -106,17 +108,28 @@ export default {
     }
     function importView() {
       return [
+        h('div',{class:'file-import-layout compact-details'},[
+        h('section',{class:'import-template-panel'},[
+        h('h2','Excel 模板'),
+        h('div',{class:'import-template-fields'},['物资名称','数量','地点','入库时间'].map((name,index)=>h('div',{key:name},[h('span',String(index+1).padStart(2,'0')),h('strong',name)]))),
         button('下载物资 Excel 模板', () => {
           const workbook = utils.book_new()
           utils.book_append_sheet(workbook, utils.aoa_to_sheet([['物资名称', '数量', '地点', '入库时间']]), '物资导入')
           writeFile(workbook, '物资导入模板.xlsx')
         }),
-        form([field('Excel 文件（最多 2 MB、1000 行）', 'file', { type: 'file', accept: '.xlsx' })], '批量导入物资', async values => {
+        h('p','最多 2 MB、1000 行；时间使用标准日期格式。'),
+        ]),
+        h('section',{class:'import-upload-panel'},[
+        h('h2','上传物资名单'),
+        form([filePicker({title:'选择 Excel 文件',label:'Excel 文件（最多 2 MB、1000 行）',accept:'.xlsx',limit:'仅支持 .xlsx · 最多 2 MB',disabled:busy.value,onChange:event=>{importName.value=event.target.files?.[0]?.name||''}}),h('p',{class:'upload-file-name'},importName.value||'尚未选择文件')], '批量导入物资', async values => {
           const file = values.get('file')
           if (!file?.size || file.size > 2 * 1024 * 1024) throw new Error('请选择不超过 2 MB 的非空 Excel 文件')
           const result = await request('/inventory-imports', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
           notice.value = '已导入 ' + result.count + ' 条物资'
-        }),
+          importName.value=''
+        },'file-import-form'),
+        ]),
+        ]),
       ]
     }
     function loanView() {
@@ -183,7 +196,7 @@ export default {
         }),
       ]
     }
-    return () => h('section', { class: { 'compact-dashboard': ['inventory','loans','loan-approvals','loan-request'].includes(props.mode), 'preserve-dashboard': props.mode === 'inventory', 'loan-request-page': props.mode === 'loan-request' } }, [
+    return () => h('section', { class: { 'compact-dashboard': ['inventory','inventory-import','loans','loan-approvals','loan-request'].includes(props.mode), 'file-import-page':props.mode==='inventory-import','preserve-dashboard': props.mode === 'inventory', 'loan-request-page': props.mode === 'loan-request' } }, [
 
       error.value ? h('p', { role: 'alert' }, error.value) : null,
       errors.value.length ? h('ul', errors.value.map(item => h('li', '第 ' + item.row + ' 行：' + item.message))) : null,

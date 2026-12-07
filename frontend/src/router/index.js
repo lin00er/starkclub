@@ -10,7 +10,7 @@ export function createAdminRouter(pinia, history = createWebHashHistory()) {
     history,
     scrollBehavior: () => ({ top: 0 }),
     routes: [
-      { path: '/login', name: 'login', component: () => import('../views/login.js'), meta: { label: '管理员登录' } },
+      { path: '/login', name: 'login', component: () => import('../views/login.js'), meta: { label: '登录' } },
       {path:'/activities/plans/versions',redirect:to=>({name:'activity-plan-review',query:to.query})},
       {path:'/activities/plans',redirect:to=>({name:'activity-plan-review',query:to.query})},
       {path:'/documents/models',redirect:{name:'model-settings'}},

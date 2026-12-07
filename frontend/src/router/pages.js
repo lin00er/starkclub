@@ -15,14 +15,12 @@ export const sections = [
     { name: 'departments', path: 'departments', label: '部门管理', load: organization, roles: president },
     { name: 'member-handover', path: 'members/handover', label: '换届与权限转让', load: organization },
   ] },
-  { label: '设置', primary: false, pages: [
-    {name:'account-settings',path:'workbench/account',label:'账号设置',load:()=>import('../views/account-settings.js'),roles:['president','department_admin','member','finance','assets']},
-    { name: 'model-settings', path: 'workbench/models', label: '模型 API 配置', load: () => import('../views/knowledge.js'), roles: president },
-    {name:'map-settings',path:'maps/settings',label:'地图配置',load:()=>import('../views/map-settings.js'),roles:president},
-    { name: 'wechat-settings', path: 'notifications/wechat', label: '微信提醒配置', load: () => import('../views/wechat-settings.js'), roles: president },
-  ] },
-  { label: '权限分配', pages: [
-    {name:'permissions',secondary:false,path:'permissions',label:'功能与部门权限',load:()=>import('../views/permissions.js'),roles:president},
+  { label: '成员管理', pages: [
+    { name: 'members', path: 'members', label: '成员大屏', load: membership },
+    { name: 'member-attendance', path: 'members/attendance', label: '出勤情况', load: () => import('../views/attendance.js') },
+    { name: 'member-add', path: 'members/add', label: '导入成员', load: organization },
+    { name: 'member-accounts', path: 'members/accounts', label: '开通系统账号', load: organization },
+    { name: 'member-delete', path: 'members/delete', label: '删除成员', load: organization, roles: president },
   ] },
   { label: '物资管理', pages: [
     { name: 'inventory', path: 'departments/inventory', label: '物资大屏', load: () => import('../views/inventory.js'), roles: [...administrators, 'assets'] },
@@ -33,20 +31,6 @@ export const sections = [
     { name: 'loan-returns', path: 'inventory/returns', label: '物资归还申请', load: () => import('../views/loan-returns.js'), roles: [...administrators, 'assets'] },
     { name: 'loan-return-history', path: 'inventory/return-history', label: '物资归还情况', load: () => import('../views/loan-return-history.js'), roles: [...administrators, 'assets'] },
     { name: 'inventory-disposal', path: 'inventory/disposals', label: '物资废弃申请', load: ()=>import('../views/disposal-requests.js'), roles: [...administrators, 'assets'] },
-  ] },
-  { label: '成员管理', pages: [
-    { name: 'members', path: 'members', label: '成员大屏', load: membership },
-    { name: 'member-attendance', path: 'members/attendance', label: '出勤情况', load: () => import('../views/attendance.js') },
-    { name: 'member-add', path: 'members/add', label: '导入成员', load: organization },
-    { name: 'member-accounts', path: 'members/accounts', label: '开通系统账号', load: organization },
-    { name: 'member-delete', path: 'members/delete', label: '删除成员', load: organization, roles: president },
-  ] },
-  { label: '招新管理', pages: [
-    { name: 'recruitment', path: 'recruitment', label: '简历收集与导出', load: membership, roles: president },
-    { name: 'recruitment-review', path: 'recruitment/review', label: '简历审阅', load:()=>import('../views/resume-review.js'), roles: president },
-    { name: 'recruitment-interviews', path: 'recruitment/interviews', label: '人员录用', load: membership, roles: president },
-    { name: 'recruitment-todos', path: 'recruitment/todos', label: '入册待办', load: membership, roles: president },
-    { name: 'recruitment-settings', path: 'recruitment/settings', label: '招新页面设置', load: () => import('../views/recruitment-settings.js'), roles: president },
   ] },
   { label: '活动管理', pages: [
     { name: 'activities', path: 'activities/calendar', label: '活动日程', load: work },
@@ -67,19 +51,34 @@ export const sections = [
     { name: 'document-approvals', path: 'documents/approvals', label: '文件审批', load: documents },
     { name: 'document-delete', path: 'documents/delete', label: '文件删除', load: documents },
   ] },
-  { label: 'AI 社团助手', pages: [
-    { name: 'knowledge-assistant', secondary:false,path: 'documents/assistant', label: 'AI 社团助手', load: () => import('../views/knowledge.js') },
-  ] },
   { label: '报销管理', pages: [
     { name: 'reimbursement-request', path: 'reimbursements/request', label: '报销申请', load: reimbursements, roles: [...administrators, 'finance', 'assets'] },
     { name: 'reimbursement-review', path: 'reimbursements/review', label: '报销审核', load: reimbursements, roles: [...administrators, 'finance', 'assets'] },
     { name: 'reimbursement-payment', path: 'reimbursements/payment', label: '付款登记', load: reimbursements, roles: [...administrators, 'finance', 'assets'] },
     { name: 'reimbursement-history', path: 'reimbursements/history', label: '历史报销单', load: reimbursements, roles: [...administrators, 'finance', 'assets'] },
+  ] },  { label: '招新管理', pages: [
+    { name: 'recruitment', path: 'recruitment', label: '简历收集与导出', load: membership, roles: president },
+    { name: 'recruitment-review', path: 'recruitment/review', label: '简历审阅', load:()=>import('../views/resume-review.js'), roles: president },
+    { name: 'recruitment-interviews', path: 'recruitment/interviews', label: '人员录用', load: membership, roles: president },
+    { name: 'recruitment-todos', path: 'recruitment/todos', label: '入册待办', load: membership, roles: president },
+    { name: 'recruitment-settings', path: 'recruitment/settings', label: '招新页面设置', load: () => import('../views/recruitment-settings.js'), roles: president },
+  ] },
+  { label: 'AI 社团助手', pages: [
+    { name: 'knowledge-assistant', secondary:false,path: 'documents/assistant', label: 'AI 社团助手', load: () => import('../views/knowledge.js') },
+  ] },
+  { label: '权限分配', pages: [
+    {name:'permissions',secondary:false,path:'permissions',label:'功能与部门权限',load:()=>import('../views/permissions.js'),roles:president},
+  ] },
+  { label: '设置', primary: false, pages: [
+    {name:'account-settings',path:'workbench/account',label:'账号设置',load:()=>import('../views/account-settings.js'),roles:['president','department_admin','member','finance','assets']},
+    { name: 'model-settings', path: 'workbench/models', label: '模型 API 配置', load: () => import('../views/knowledge.js'), roles: president },
+    {name:'map-settings',path:'maps/settings',label:'地图配置',load:()=>import('../views/map-settings.js'),roles:president},
+    { name: 'wechat-settings', path: 'notifications/wechat', label: '微信提醒配置', load: () => import('../views/wechat-settings.js'), roles: president },
   ] },
 ]
 
 export const pages = sections.flatMap(section => section.pages.map(page => ({
-  ...page, group: section.label, roles: page.roles ?? administrators,
+  ...page, secondary:section.label==='设置'?false:page.secondary, group: section.label, roles: page.roles ?? administrators,
 })))
 
 export function canOpen(page, account) {

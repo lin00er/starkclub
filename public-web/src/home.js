@@ -61,7 +61,7 @@ export function ClubPage({ club, page, error, retry, preview = false }) {
   }
   return h('div',{ref:root,className:'recruitment-home theme-'+(settings.theme||'violet')+(motionPaused?' motion-paused':'')},
     preview ? h('div',{className:'preview-banner'},'样式预览 · 尚未保存的内容不会发布，报名功能已关闭') : null,
-    h('header',{className:'public-nav'},h('a',{className:'brand',href:'#top'},club?.name||'StackClub 社栈'),
+    h('header',{className:'public-nav'},h('a',{className:'brand',href:'#top'},h('img',{src:'/brand/stackclub-mark.svg',alt:'社栈标志',width:38,height:38}),h('span',null,club?.name||'StackClub 社栈')),
       h('nav',{'aria-label':'招新页面导航'},h('a',{href:'#departments'},'认识部门'),h('a',{href:'#moments'},'我们的日常'),h('a',{href:'#recruitment'},'招新报名'),h('button',{type:'button',className:'motion-toggle','aria-pressed':motionPaused,onClick:()=>setMotionPaused(value=>!value)},motionPaused?'开启动效':'暂停动效'))),
     h('main',{id:'top'},
       h('section',{className:'recruit-hero'},h('div',{className:'hero-copy'},

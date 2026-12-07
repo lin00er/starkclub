@@ -7,8 +7,8 @@ import {pages} from '../src/router/pages.js'
 const oldFetch=globalThis.fetch
 afterEach(()=>{globalThis.fetch=oldFetch})
 function selection(text='选中文字',blocked=false){const element={nodeType:1,closest(selector){return selector.includes('input')?(blocked?{}:null):this},querySelectorAll(){return []}};return {isCollapsed:false,rangeCount:1,toString:()=>text,getRangeAt:()=>({startContainer:element,endContainer:element,commonAncestorContainer:element,getBoundingClientRect:()=>({left:30,bottom:60})})}}
-test('仅两个单页模块取消二级导航，其他业务保留',()=>{
-  assert.deepEqual(pages.filter(page=>page.secondary===false).map(page=>page.name),['permissions','knowledge-assistant'])
+test('头像设置页与两个单页模块取消二级导航，其他业务保留',()=>{
+  assert.deepEqual(pages.filter(page=>page.secondary===false).map(page=>page.name),['knowledge-assistant','permissions','account-settings','model-settings','map-settings','wechat-settings'])
 })
 test('选中文字有界读取，密码和账号区域、空选择不读取',()=>{
   assert.equal(selectedPageText(selection()).text,'选中文字');assert.equal(selectedPageText(selection('x'.repeat(5000))).text.length,4000);assert.equal(selectedPageText(selection('x'.repeat(5000))).truncated,true)

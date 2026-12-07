@@ -1,0 +1,253 @@
+/* 统一品牌视觉；业务网格、滚动约束与状态颜色由原页面样式管理。 */
+:root {
+  --ink: #252a3d;
+  --muted: #6d768b;
+  --border: #e5e8f0;
+  --surface: #f6f7fb;
+  --panel: #f1f3f8;
+  --violet: #5750d6;
+  --action: linear-gradient(135deg,#6962e2,#5149cd);
+  --el-color-primary: #5750d6;
+  --el-color-primary-light-3: #8984e2;
+  --el-color-primary-light-5: #aba7ea;
+  --el-color-primary-light-7: #cdcbf3;
+  --el-color-primary-light-8: #dedcf7;
+  --el-color-primary-light-9: #eeedfB;
+  --el-color-primary-dark-2: #4640ab;
+  --el-border-radius-base: 8px;
+  --el-text-color-primary: #252a3d;
+  --el-border-color: #e5e8f0;
+  font-family: "Inter Variable","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1,h2,h3 { color: var(--ink); }
+h2 { font-weight: 650; letter-spacing: -.02em; }
+button,input,select,textarea { border-radius: 8px; }
+input,select,textarea { border-color: #dce1ed; box-shadow: 0 1px 2px #20284a03; }
+input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disabled) { border-color: #b9b5dc; }
+input:focus,select:focus,textarea:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px #5750d612; }
+input[type=checkbox] { accent-color: var(--violet); box-shadow: none; }
+button.primary,form button[type=submit],form button:not([type]) { border-radius: 8px; box-shadow: 0 2px 4px #5750d61c; }
+button:hover:not(:disabled) { border-color: #c8c4e8; }
+.app-shell { background: #f4f6fb; }
+.navigation-shell { background: #fafbfe; border-right-color: #e5e8f0; }
+.navigation-rail { background: white; border-right-color: #edf0f5; }
+.navigation-rail .rail-brand { background: transparent; border-radius: 0; box-shadow: none; }
+.rail-brand img { width: 100%; height: 100%; display: block; }
+.rail-icon { display: grid; place-items: center; color: #65708a; }
+.navigation-rail button[aria-current=true] .rail-icon { color: var(--violet); }
+.navigation-rail button[aria-current=true] .rail-label { font-weight: 650; }
+.navigation-indicator { background: #eeedfb; box-shadow: inset 3px 0 #6860d9; }
+.secondary-navigation { background: #fafbfe; }
+.secondary-navigation h2 { font-size: 15px; color: #34384d; }
+.secondary-menu > a { font-size: 13px; border-radius: 8px; }
+.topbar { background: #ffffffed; border-bottom-color: #edf0f5; }
+.workspace-trail { font-size: 13px; }
+.workspace-trail > span { color: #8490a5; }
+.account-actions { gap: 8px; }
+.account-actions > button,.account-actions .notifications-trigger { border-color: transparent; background: transparent; font-size: 12px; }
+.account-role { padding: 4px 10px; background: #efedf9; color: #655e9b; border: 1px solid #e5e1f5; border-radius: 20px; font-size: 11px; white-space: nowrap; }
+.account-actions > .page-refresh-button { border-color: var(--border); background: #fff; }
+.account-menu { position: relative; margin: 0; }.account-menu > summary { display: flex; align-items: center; gap: 7px; padding: 4px 8px 4px 4px; cursor: pointer; list-style: none; border: 1px solid #e5e3ef; background: #faf9fe; border-radius: 22px; }.account-menu > summary::-webkit-details-marker { display: none; }
+.account-menu > summary:hover,.account-menu[open] > summary { background: #eeebfa; border-color: #c9c2e8; }.account-menu > summary:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }.account-menu-chevron { color: #7e759a; transition: transform 160ms ease; }.account-menu[open] .account-menu-chevron { transform: rotate(180deg); }
+.account-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #eae7f8; border: 2px solid #fff; box-shadow: 0 0 0 1px #e1ddf0; color: #6659a6; font-size: 13px; font-weight: 650; }
+.account-menu-card { position: absolute; z-index: 100; top: calc(100% + 12px); right: 0; width: min(250px,calc(100vw - 28px)); padding: 16px; background: #fff; border: 1px solid #e5e3ef; border-radius: 14px; box-shadow: 0 14px 50px #242b501a; color: var(--ink); }
+.account-menu-card > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 12px; }.account-menu-card header strong { font-size: 13px; overflow-wrap: anywhere; }.account-menu-card .account-role { display: inline-block; font-size: 10px; }
+.account-menu-caption { display: block; font-size: 11px; color: #9a9daf; margin-bottom: 6px; }.account-menu-card nav { display: flex; flex-direction: column; gap: 3px; }.account-menu-card nav a { padding: 9px 10px; text-decoration: none; font-size: 13px; border-radius: 7px; }.account-menu-card nav a:hover { background: #f3f1fc; color: var(--violet); }.account-menu-card .account-logout { width: 100%; margin-top: 12px; padding: 10px; text-align: left; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; color: #9b5361; font-size: 13px; }
+.page-tabs-bar { background: #f8f9fd; border-bottom-color: #e7eaf2; }
+.page-tab { border-color: transparent; background: transparent; border-radius: 8px; }
+.page-tab.active { background: #fff; border-color: #e2e0f1; box-shadow: 0 2px 5px #30305b06; }
+.page-tab-close { color: #8b92a5; border-radius: 5px; }
+.workspace-content > section { background: #fff; border-color: #e5e8f0; border-radius: 14px; box-shadow: 0 3px 18px #263a6504; }
+.workspace-content :is(.functional-panel,.profile-panel,.data-chart,.department-admin-card,.document-preview,.document-browser,.resume-requirement-editor) { border-color: #e5e8f0; box-shadow: 0 2px 7px #263a6503; }
+.workspace-content .list-controls { background: #f8f9fc; border-radius: 9px; }
+thead th { background: #f5f7fb; color: #677189; font-weight: 600; font-size: 12px; }
+tbody td { border-bottom-color: #edf0f5; }
+tbody tr:hover { background: #f8f8fe; }
+.workspace-content .metric { background: #fff; box-shadow: none; }
+.metric dt { color: #748098; }.metric dd { font-weight: 650; letter-spacing: -.025em; }
+/* 大屏以淡色底、边线和数字区分类别，不能被通用白色面板覆盖。 */
+.workspace-content .preserve-dashboard > .metrics > .metric {
+  --metric-accent: #8574d7; --metric-tint: #f5f2fd; --metric-ink: #6250ad;
+  background: var(--metric-tint); border-color: #e8e4f2; border-top-color: var(--metric-accent);
+}
+.workspace-content .preserve-dashboard > .metrics > .metric:nth-child(4n+2) { --metric-accent: #5da998; --metric-tint: #eff8f5; --metric-ink: #30796b; border-color: #deeee8; border-top-color: var(--metric-accent); }
+.workspace-content .preserve-dashboard > .metrics > .metric:nth-child(4n+3) { --metric-accent: #d3a250; --metric-tint: #fcf7ed; --metric-ink: #976b26; border-color: #f0e7d5; border-top-color: var(--metric-accent); }
+.workspace-content .preserve-dashboard > .metrics > .metric:nth-child(4n+4) { --metric-accent: #719bc8; --metric-tint: #f0f5fc; --metric-ink: #496e9c; border-color: #e0e8f3; border-top-color: var(--metric-accent); }
+.workspace-content .preserve-dashboard > .metrics > .metric dd { color: var(--metric-ink); }
+.preserve-dashboard .dashboard-charts > .data-chart { border-top: 3px solid #b6aceb; }
+.preserve-dashboard .dashboard-charts > .data-chart:nth-child(3n+2) { border-top-color: #68b7ab; }
+.preserve-dashboard .dashboard-charts > .data-chart:nth-child(3n+3) { border-top-color: #e6b564; }
+
+.data-chart h2 { color: #424b62; }.chart-caption { color: #7b859a; }
+.el-dialog { --el-dialog-border-radius: 16px; --el-dialog-padding-primary: 22px; border: 1px solid #e9eaf2; box-shadow: 0 20px 80px #1e244d26; }
+.el-dialog__header { border-bottom: 1px solid #edf0f5; padding-bottom: 16px; }.el-dialog__title { font-size: 18px; font-weight: 650; }.el-dialog__body { padding-top: 18px; }
+.assistant-fab { border-color: #e2dff3; background: white; box-shadow: 0 4px 18px #5b50a91a; }
+
+/* 登录页沿用现有认证流程，仅替换品牌与展示层。 */
+.login-layout { grid-template-columns: minmax(0,1fr) minmax(0,1fr); background: #f6f7fc; }
+.login-intro { padding: clamp(28px,6vw,88px); background: radial-gradient(ellipse at 15% 90%,#e7e4fb,transparent 60%),#f3f2fc; }
+.login-intro .brand { margin-bottom: 42px; }.login-intro .brand img { display: block; width: 220px; max-width: 100%; height: auto; }
+.login-intro .login-eyebrow { color: #716c9a; font-size: 13px; letter-spacing: .1em; margin-bottom: 14px; }
+.login-intro h1 { font-size: clamp(32px,3.5vw,50px); line-height: 1.45; font-weight: 700; letter-spacing: -.045em; margin-bottom: 18px; }
+.login-intro > p:last-of-type { color: #7c8194; font-size: 15px; }
+.login-orbit { opacity: .25; }.login-orbit i { box-shadow: none; }
+.login-panel { background: white; border-left-color: #e9e7f5; padding: clamp(28px,6vw,88px); }
+.login-panel > h2 { font-size: 28px; font-weight: 700; margin-bottom: 30px; }.login-panel form { margin: 0 0 20px; width: 100%; max-width: 410px; }
+.login-panel label { color: #596176; font-size: 13px; margin-bottom: 18px; }.login-panel input,.login-panel select { height: 44px; background: #fcfcff; }
+.login-panel form .primary { width: 100%; height: 44px; margin-top: 8px; }.login-panel > button { padding-left: 0; border: 0; background: transparent; color: #77728e; font-size: 13px; }
+.login-stack-art { position: relative; width: min(340px,100%); height: 175px; margin-top: 46px; }
+.login-stack-layer { position: absolute; width: 100%; padding: 22px; border: 1px solid #e0dcf1; border-radius: 14px; background: #ffffffcc; box-shadow: 0 10px 36px #584b8c0a; }
+.stack-layer-back { top: -10px; left: 14px; transform: rotate(5deg); height: 130px; color: #968cbb; }.stack-layer-back i { display: block; width: 70%; height: 6px; margin-top: 14px; border-radius: 10px; background: #e9e5f5; }
+.stack-layer-front { display: grid; grid-template-columns: 44px minmax(0,1fr); align-items: center; gap: 6px 14px; top: 20px; background: #fff; }.stack-layer-front img { grid-row: 1 / 3; }.stack-layer-front strong { font-size: 16px; }.stack-layer-front span { color: #8c91a2; font-size: 12px; }
+
+/* 导入页面独立完成模板、上传、结果和手动录入，不放跨功能入口。 */
+.member-import-toolbar { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+.member-import-tabs { display: flex; gap: 4px; padding: 4px; background: #f2f3f8; border-radius: 10px; }.member-import-tabs button { border-color: transparent; background: transparent; padding: 7px 14px; }.member-import-tabs button[aria-pressed=true] { background: #fff; color: var(--violet); box-shadow: 0 1px 5px #34315810; border-color: #e6e5ee; font-weight: 650; }
+.file-import-layout { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(240px,.8fr); grid-template-areas: 'upload guide'; gap: 24px; padding: 10px 0; }
+.import-upload-panel { grid-area: upload; padding: 10px 8px 10px 0; min-width: 0; }.import-template-panel { grid-area: guide; background: #f8f9fc; border: 1px solid #ebedf4; border-radius: 12px; padding: 22px; align-self: start; }
+.file-import-page h2 { font-size: 17px; font-weight: 650; margin: 0 0 18px; }.import-upload-panel .file-import-form { display: flex; flex-direction: column; width: 100%; max-width: none; margin: 0; gap: 12px; }
+.upload-file-picker { position: relative; min-height: 210px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #fafaff; border: 1.5px dashed #c8c3e8; border-radius: 12px; text-align: center; cursor: pointer; margin: 0; }
+.upload-file-picker:hover,.upload-file-picker:focus-within { border-color: var(--violet); background: #f3f1fc; }.upload-file-picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }.upload-file-symbol { display: grid; place-items: center; width: 44px; height: 44px; color: var(--violet); font-size: 26px; font-weight: 400; background: #eeebfc; border-radius: 12px; }.upload-file-picker strong { font-size: 14px; color: #4b456a; }.upload-file-picker > span:last-of-type { font-size: 12px; font-weight: 400; color: var(--muted); }
+.file-import-form > button { align-self: start; min-width: 130px; height: 38px; }.upload-file-name { margin: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.import-template-fields { margin-bottom: 18px; }.import-template-fields > div { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid #e9ecf3; }.import-template-fields span { color: #a2aabd; font-size: 11px; }.import-template-fields strong { font-weight: 500; font-size: 13px; }.import-template-panel > button { width: 100%; background: #fff; border-color: #dcd9ee; color: #6256a3; }.import-template-panel > p { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 12px 0 0; }
+.member-manual-panel { border: 0; padding: 12px 4px; }.member-manual-panel .import-step { display: block; color: #9a91bc; font-size: 11px; margin-bottom: 5px; }.member-manual-panel .member-manual-form { max-width: none; width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 22px; margin: 0; }.member-manual-form label { margin: 0; }.member-manual-form > button { grid-column: 1/-1; justify-self: start; min-width: 130px; }.member-import-errors { max-height: 140px; overflow: auto; list-style-position: inside; margin: 0; }
+
+/* 文件上传将原件选择与归档、授权属性分栏，提交操作集中在底部。 */
+.document-upload-page .document-upload { border: 0; background: transparent; padding: 8px 0; box-shadow: none; }
+.document-upload-page .document-upload > .document-upload-form { display: grid; grid-template-columns: minmax(0,1.05fr) minmax(280px,1fr); grid-template-rows: minmax(0,1fr) auto; gap: 24px; min-height: 100%; }
+.document-upload-form > section { min-width: 0; }.document-upload-form h3 { font-size: 16px; margin: 0 0 18px; }.document-upload-form .upload-file-picker { min-height: 240px; }.document-upload-file > .upload-file-name { margin-top: 12px; }
+.document-upload-properties { padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: #f8f9fc; }.document-property-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }.document-upload-page .document-property-fields label { font-size: 12px; margin: 0; }.document-upload-page .document-property-fields :is(input,select) { font-size: 13px; height: 36px; }
+.document-upload-page .document-template-choice { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 18px 0 0; }.document-upload-page .document-template-choice input { margin: 0; }.document-upload-properties .reviewer-select { margin-top: 16px; }
+.document-upload-form > .document-upload-submit { grid-column: 1/-1; border-top: 1px solid var(--border); padding-top: 16px; display: flex; align-items: center; gap: 16px; }.document-upload-submit > button { min-width: 130px; height: 38px; }.document-upload-submit .submission-feedback { flex: 1; margin: 0; }
+.document-approval-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }.document-approval-toolbar > strong { color: #59516e; font-size: 13px; }.document-approval-toolbar .list-controls { margin: 0; padding: 0; background: none; }.document-approval-toolbar .list-controls label { display: flex; align-items: center; gap: 8px; }.document-approval-toolbar .list-controls input { width: 200px; margin: 0; }
+.document-approval-filters { border: 1px solid var(--border); border-radius: 8px; margin: 0; padding: 9px 12px; font-size: 12px; }.document-approval-filters .directory-filter { border: 0; margin-top: 8px; box-shadow: none; }.document-approval-table th { white-space: nowrap; }.document-approval-table td { padding: 14px 10px; font-size: 12px; }.document-approval-table td small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }.document-approval-name { display: block; max-width: 270px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }.document-approval-table td:last-child { white-space: nowrap; }.document-approval-table td:last-child button { margin: 0 5px 0 0; }
+.document-approval-dialog { max-height: 90dvh; display: flex; flex-direction: column; }.document-approval-dialog .el-dialog__body { min-height: 0; overflow: auto; }.document-approval-dialog form { max-width: none; width: 100%; }.document-approval-summary { padding-bottom: 16px; border-bottom: 1px solid var(--border); }.document-approval-summary h3 { overflow-wrap: anywhere; font-size: 16px; }.document-approval-summary dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; font-size: 13px; }.document-approval-summary dt { font-size: 11px; color: var(--muted); }.document-approval-summary dd { margin: 4px 0 0; }
+
+.workspace-content:is(.page-recruitment-todos,.page-activities,.page-account-settings,.page-model-settings,.page-map-settings,.page-wechat-settings,.page-check-in-management,.page-member-handover),.workspace-content[class*='page-activity-'] { font-size: 13px; }
+.workspace-content:is(.page-recruitment-todos,.page-activities,.page-account-settings,.page-model-settings,.page-map-settings,.page-wechat-settings,.page-check-in-management,.page-member-handover) :is(h2,h3),.workspace-content[class*='page-activity-'] :is(h2,h3) { font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.workspace-content:is(.page-recruitment-todos,.page-activities,.page-account-settings,.page-model-settings,.page-map-settings,.page-wechat-settings,.page-check-in-management,.page-member-handover) :is(label,p,input,select,textarea,button),.workspace-content[class*='page-activity-'] :is(label,p,input,select,textarea,button) { font-size: 13px; }
+
+.workspace-content:is(.page-activity-details,.page-check-in-management,.page-member-handover) :is(small,dt) { font-family: inherit; font-size: 12px; }
+.workspace-content.page-activity-details .activity-facts > div:nth-child(-n+2) dd { font-size: 13px; font-weight: 500; }
+
+/* 权限以对象、功能、范围与保存四个层次组织，长选项仅在编辑区滚动。 */
+.permission-topbar { display: flex; align-items: start; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }.permission-mode-tabs { display: flex; gap: 4px; background: #f3f4f9; padding: 4px; border-radius: 9px; }.permission-mode-tabs button { border-color: transparent; background: transparent; }.permission-mode-tabs button[aria-pressed=true] { border-color: #e4e0f0; background: #fff; color: var(--violet); font-weight: 650; box-shadow: 0 1px 5px #3431580a; }
+.permission-boundary { position: relative; margin: 0; font-size: 12px; max-width: 340px; }.permission-boundary p { background: #f8f7fd; padding: 8px; border-radius: 6px; margin: 6px 0; }.permission-main { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.permission-main .permission-department-grid { display: flex; flex-wrap: nowrap; overflow-x: auto; margin: 0; gap: 8px; padding: 2px 0 8px; flex-shrink: 0; }.permission-main .permission-department-card { min-width: 135px; flex: 0 0 auto; border-radius: 8px; padding: 8px 14px; min-height: 52px; }
+.permission-workspace .permission-compact-layout { height: auto; flex: 1; min-height: 0; grid-template-columns: minmax(210px,.7fr) minmax(0,1.8fr); gap: 16px; }.permission-workspace h3 { font-size: 15px; font-weight: 650; margin: 0; }
+.permission-workspace .permission-roster,.permission-workspace .permission-editor { gap: 10px; padding: 16px; border-radius: 12px; background: #fff; }.permission-roster > :not(.permission-roster-scroll),.permission-editor > :not(.permission-options-scroll) { flex-shrink: 0; }.permission-roster .document-actions { gap: 5px; }.permission-roster input[type=search] { margin: 0; font-size: 13px; }
+.permission-roster .document-actions button[aria-pressed=true] { color: var(--violet); background: #eeebfc; border-color: #d6cff2; }.permission-editor-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }.permission-editor-heading span { font-size: 12px; color: var(--muted); }.permission-main .permission-category-tabs { margin: 0; padding: 0 0 8px; gap: 5px; border-bottom: 1px solid var(--border); }.permission-category-tabs button { min-height: 28px; padding: 4px 9px; }
+.permission-main .permission-options-scroll { grid-template-columns: minmax(0,1fr); gap: 5px; min-height: 0; }.permission-choice { border-color: transparent; background: #f8f9fc; padding: 10px 12px; font-size: 12px; border-radius: 7px; }.permission-choice small { padding-left: 21px; }.permission-choice.active { border-color: #d3cbef; background: #f1edfc; }.permission-save-bar { border-top: 1px solid var(--border); padding-top: 12px; margin: 0; }.permission-save-bar label { font-size: 12px; }.permission-save-bar input { height: 34px; font-size: 13px; }.permission-default-editor { flex: 1; min-height: 0; overflow: auto; margin: 0; }
+.resume-review-workspace .resume-review-tabs { margin: 0; padding-bottom: 12px; gap: 6px; }.resume-review-workspace .resume-review-tabs button { border-color: transparent; background: #f5f6fa; padding: 8px 14px; }.resume-review-workspace .resume-review-tabs button[aria-pressed=true] { background: #efecfb; border-color: #d9d3ef; font-weight: 650; }.resume-review-workspace .resume-chat { border-color: #e4e7ef; }.resume-review-workspace .resume-candidates { background: #f9fafd; }.resume-review-workspace .resume-candidate { background: #fff; border: 1px solid #e6e9f1; border-radius: 8px; }.resume-screening-workspace .screening-toolbar { padding: 2px 0 8px; border-bottom: 1px solid var(--border); }.screening-list-toolbar .list-controls { padding: 0; background: transparent; }.screening-records td { padding: 12px 10px; }.screening-assessment { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; }.screening-batch-actions { background: #f6f5fb; border: 1px solid #eeebf7; }.resume-requirement-guide { padding: 9px 12px; border-radius: 7px; background: #f8f7fc; }
+
+/* 小窗口保留顶部与标签，让正文承担溢出，避免紧凑面板把内容裁掉。 */
+@media(max-width:1100px),(max-height:680px) {
+  .workspace > .workspace-page > .workspace-content,
+  .workspace > .workspace-page > .workspace-content:has(> .compact-dashboard) { overflow: auto; }
+  .workspace-content .compact-details { overscroll-behavior: auto; }
+  .workspace > .workspace-page > .workspace-content > .compact-dashboard { height: 600px; min-height: 600px; flex: 0 0 auto; }
+  .workspace > .workspace-page > .workspace-content > .assistant-page { min-height: 560px; height: 560px; }
+  .workspace > .workspace-page > .workspace-content > .workspace-file-preview { min-height: 460px; }
+  .workspace > .workspace-page > .workspace-content > .file-import-page { height: auto; min-height: 570px; }
+  .login-stack-art { display: none; }
+}
+@media(max-width:900px) {
+  .file-import-layout { grid-template-columns: minmax(0,1fr); grid-template-areas: 'upload' 'guide'; overflow: auto; }
+  .import-upload-panel { padding: 4px 0; }.import-template-panel { padding: 18px; }.import-template-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 20px; }
+  .workspace > .workspace-page > .workspace-content > .file-import-page { height: auto; min-height: 850px; }
+  .document-upload-page .document-upload > .document-upload-form { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto; }
+  .workspace > .workspace-page > .workspace-content > .document-upload-page { height: auto; min-height: 1000px; }
+}
+@media(max-width:760px) {
+  .login-layout { grid-template-columns: minmax(0,1fr); }.login-intro { min-height: auto; padding: 28px; }.login-intro .brand { margin-bottom: 24px; }.login-intro h1 { font-size: 30px; }.login-panel { padding: 28px; }.login-panel form { max-width: none; }
+  .workspace > .workspace-page > .workspace-content > .compact-dashboard { min-width: 0; }
+  .member-manual-panel .member-manual-form { grid-template-columns: minmax(0,1fr); }.member-import-tabs button { padding: 7px 10px; }
+  .account-actions { gap: 3px; }.account-role { display: none; }
+  .permission-main { overflow: visible; }.permission-workspace .permission-compact-layout { display: flex; flex-direction: column; }.permission-workspace .permission-roster { min-height: 280px; }.permission-workspace .permission-editor { min-height: 430px; }.permission-topbar { flex-wrap: wrap; }
+  .workspace > .workspace-page > .workspace-content > .permission-workspace { height: auto; min-height: 900px; }
+}
+@media(max-height:440px) and (min-width:761px) { .navigation-rail { overflow-y: auto; grid-template-rows: 28px repeat(var(--navigation-count),40px); } }
+
+.document-approval-filters > summary,.screening-requirements-summary > summary { padding: 0; font-size: 12px; line-height: 20px; }
+
+/* 一级导航保持完整标签，按钮居中收紧，留出稳定的组间间距。 */
+@media(min-width:761px) {
+  .navigation-rail button { width: 56px; max-height: 52px; padding: 3px 2px; gap: 2px; border-radius: 9px; }
+  .navigation-rail .rail-icon { line-height: 21px; }.navigation-rail .rail-icon svg { width: 22px; height: 22px; }
+  .navigation-rail .rail-label { font-size: 10px; line-height: 14px; }
+}
+
+/* 成员与招新沿用物资页的筛选、明细滚动和底部操作层级。 */
+.workspace-content:is(.page-recruitment,.page-recruitment-review,.page-recruitment-interviews,.page-recruitment-settings,.page-member-accounts,.page-member-delete,.page-member-attendance) { font-size: 13px; }
+.workspace-content:is(.page-recruitment,.page-recruitment-review,.page-recruitment-interviews,.page-recruitment-settings,.page-member-accounts,.page-member-delete,.page-member-attendance) :is(h2,h3) { font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.workspace-content:is(.page-recruitment,.page-recruitment-review,.page-recruitment-interviews,.page-recruitment-settings,.page-member-accounts,.page-member-delete,.page-member-attendance) :is(label,p,input,select,textarea,button) { font-size: 13px; }
+.member-selection-workspace .bulk-toolbar { margin: 0; padding: 8px 12px; background: #f8f9fc; border: 1px solid var(--border); border-radius: 8px; }
+.member-selection-workspace .member-choice-list { border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.member-selection-workspace .selectable-member-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,250px),1fr)); gap: 8px; }
+.member-selection-workspace .selectable-member-card { min-height: 76px; background: #fff; border-radius: 8px; padding: 10px; }
+.member-selection-workspace .selectable-member-card.selected { background: #f2effd; border-color: #bdb4e5; }
+.member-selection-workspace .selectable-member-card strong { font-size: 13px; }.member-selection-workspace .selectable-member-card .roster-avatar { width: 30px; height: 30px; font-size: 13px; }
+.member-batch-submit { align-self: flex-end; min-width: 160px; }
+.recruitment-list-workspace,.hiring-workspace { flex: 1; min-height: 0; }
+.recruitment-list-heading,.recruitment-settings-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; flex-shrink: 0; }
+.recruitment-list-heading strong { font-size: 13px; }.recruitment-list-heading .document-actions { margin: 0; }
+.recruitment-form-settings { flex-shrink: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.recruitment-form-settings > summary { font-size: 12px; }.recruitment-form-settings form { max-width: none; display: flex; align-items: end; gap: 12px; margin: 10px 0 0; }
+.recruitment-form-settings form label { flex: 1; margin: 0; }.recruitment-form-settings textarea { width: 100%; height: 78px; min-height: 60px; max-height: 110px; }
+.recruitment-records table { width: 100%; }.recruitment-records th,.recruitment-records td:last-child { white-space: nowrap; }.recruitment-records td { font-size: 13px; padding: 12px 10px; }.recruitment-records td:nth-child(2) { max-width: 230px; overflow-wrap: anywhere; }
+.recruitment-detail-dialog { max-height: 90dvh; display: flex; flex-direction: column; }.recruitment-detail-dialog .el-dialog__body { min-height: 0; overflow: auto; }
+.recruitment-detail-dialog .recruitment-person-details { min-width: 0; overflow: auto; overflow-wrap: anywhere; }.recruitment-person-details h3 { font-size: 14px; margin-top: 20px; }.recruitment-person-details p { font-size: 13px; }
+.enrollment-detail-dialog .el-dialog__body { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 24px; overflow: hidden; }
+.enrollment-detail-dialog .recruitment-person-details { max-height: 67dvh; }.enrollment-detail-dialog .enrollment-form { min-width: 0; max-width: none; margin: 0; overflow: auto; max-height: 67dvh; padding: 16px; border-radius: 10px; background: #f8f9fc; }
+.enrollment-form h3 { font-size: 15px; margin: 0 0 16px; }.enrollment-form label { font-size: 12px; }.enrollment-form :is(input,select) { font-size: 13px; min-height: 34px; }.enrollment-form > button { width: 100%; margin-top: 8px; }
+.recruitment-settings-toolbar .approval-tabs { margin: 0; }.recruitment-settings-toolbar .document-actions { margin: 0; }
+.recruitment-settings-layout { display: grid; grid-template-columns: minmax(0,1fr); overflow: hidden; }
+.recruitment-settings-layout.preview-visible { grid-template-columns: minmax(0,1.2fr) minmax(280px,1fr); gap: 20px; }
+.recruitment-settings-editor { min-width: 0; min-height: 0; overflow: auto; padding-right: 8px; }
+.recruitment-settings-group > h2 { margin: 0 0 16px; }.recruitment-settings-group > form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); max-width: none; width: 100%; gap: 14px 20px; margin: 0; }
+.recruitment-settings-group > form label { margin: 0; }.recruitment-settings-group > form label:has(textarea),.recruitment-settings-group > form > button { grid-column: 1/-1; }
+.recruitment-settings-group > form > button { justify-self: start; min-width: 140px; }.recruitment-settings-group textarea { width: 100%; min-height: 90px; resize: vertical; }
+.recruitment-settings-group .recruitment-editor { margin: 0 0 12px; padding: 12px 16px; border-radius: 9px; border: 1px solid var(--border); background: #fff; }
+.recruitment-settings-group .recruitment-editor > summary { font-size: 13px; }.recruitment-settings-group .recruitment-editor form { width: 100%; max-width: none; }
+.recruitment-settings-layout .recruitment-live-preview { margin: 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: auto; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8f9fc; }
+.recruitment-settings-layout .recruitment-live-preview h2 { font-size: 13px; margin: 0 0 10px; }.recruitment-settings-layout .recruitment-live-preview iframe { flex: 1; height: 100%; min-height: 0; width: 100%; border: 0; background: white; }
+/* 要求页仅一个部门选择器，类型列与编辑列明确对齐。 */
+.resume-review-workspace .resume-requirements-workspace { display: flex; flex-direction: column; gap: 0; }
+.resume-requirements-workspace .resume-requirement-editor { flex: 1; padding: 12px 16px; gap: 10px; }
+.resume-department-field { display: flex; align-items: center; gap: 10px; margin: 0; min-width: 200px; }.resume-department-field select { width: 180px; margin: 0; }
+.resume-requirement-column-head { display: grid; grid-template-columns: 100px minmax(0,1fr) 60px; gap: 12px; padding: 8px 0; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
+.resume-requirement-items .resume-requirement-row { padding: 10px 0; grid-template-columns: 100px minmax(0,1fr) 60px; }.resume-requirement-row textarea { min-height: 52px; height: 52px; font-size: 13px; }
+.resume-screening-workspace .screening-toolbar { border: 0; padding: 0; }.screening-toolbar label { display: flex; align-items: center; gap: 10px; min-width: 0; }.screening-toolbar select { width: 180px; margin: 0; }
+.resume-screening-workspace .screening-list-toolbar { padding: 8px 0; border-block: 1px solid var(--border); }.screening-records .screening-assessment { max-width: 280px; }.screening-records td { vertical-align: middle; }
+.resume-review-workspace .resume-review-layout { grid-template-columns: minmax(240px,.7fr) minmax(0,1.5fr); }
+.resume-candidates > .list-controls { padding: 8px; margin: 0; gap: 6px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }.resume-candidates > .list-controls label { min-width: 0; margin: 0; font-size: 11px; }.resume-candidates > .list-controls label:first-child { grid-column: 1/-1; }.resume-candidates > .list-controls :is(input,select) { width: 100%; min-width: 0; font-size: 12px; min-height: 30px; margin: 3px 0 0; }
+.resume-review-workspace .resume-candidate { padding: 8px 10px; }.resume-review-workspace .resume-person-heading strong { font-size: 13px; }.resume-candidate-actions { margin: 7px 0 0 24px; }
+@media(max-width:900px) {
+  .recruitment-settings-layout.preview-visible { grid-template-columns: minmax(0,1fr); overflow: auto; }.recruitment-settings-layout .recruitment-settings-editor { min-height: 360px; overflow: visible; }.recruitment-settings-layout .recruitment-live-preview { min-height: 400px; }
+}
+@media(max-width:760px) {
+  .recruitment-settings-group > form { grid-template-columns: minmax(0,1fr); }.enrollment-detail-dialog .el-dialog__body { grid-template-columns: minmax(0,1fr); overflow: auto; }.enrollment-detail-dialog .recruitment-person-details { max-height: 32dvh; }
+  .resume-requirement-editor header { flex-wrap: wrap; }.resume-department-field { min-width: 0; }.resume-department-field select { width: 150px; }.resume-requirement-column-head { display: none; }
+  .resume-requirement-items .resume-requirement-row { grid-template-columns: minmax(0,1fr) 60px; }.resume-review-workspace .resume-review-layout { grid-template-columns: 180px minmax(0,1fr); }
+}
+@media(prefers-reduced-motion:reduce) { .account-menu-chevron { transition: none; } }
+
+/* 窄侧栏使用单行分页，让候选人列表和聊天输入始终保留空间。 */
+.resume-candidate-pagination { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 11px; }
+.resume-candidate-pagination span { margin-right: auto; }.resume-candidate-pagination button { min-height: 26px; padding: 3px 5px; font-size: 11px; white-space: nowrap; }
+.resume-review-workspace .resume-candidate-list { min-height: 90px; }
+.resume-review-workspace .resume-candidates { gap: 6px; }.resume-candidates > .list-controls { padding: 6px; }
+.resume-requirement-editor footer { padding-right: 64px; }.member-batch-submit { margin-right: 64px; }
+.resume-chat-composer { padding-right: 56px; }
+
+.resume-candidate-controls { padding: 6px; background: #f4f5fa; border-radius: 8px; }
+.resume-candidate-controls > label { display: block; margin: 0; font-size: 11px; }.resume-candidate-controls input { width: 100%; min-height: 30px; margin: 3px 0 0; font-size: 12px; }
+.resume-extra-filters { margin: 6px 0 0; }.resume-extra-filters summary { padding: 0; font-size: 11px; }.resume-extra-filters .list-controls { padding: 6px 0 0; margin: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+.resume-extra-filters .list-controls label { min-width: 0; margin: 0; font-size: 11px; }.resume-extra-filters select { width: 100%; min-height: 28px; margin: 3px 0 0; font-size: 12px; }
+.resume-extra-filters .list-controls > button { grid-column: 1/-1; justify-self: start; min-height: 26px; padding: 3px 6px; font-size: 11px; }
+.recruitment-records .table-link { border: 0; background: transparent; box-shadow: none; color: var(--violet); padding: 0; text-align: left; font-weight: 500; }
+
+.resume-review-workspace .resume-person-heading { display: block; }.resume-review-workspace .resume-person-heading strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 20px; }
+.resume-review-workspace .resume-department { font-size: 11px; line-height: 16px; padding: 1px 5px; margin-top: 3px; }
+.resume-review-workspace .resume-candidate-actions { gap: 5px; }.resume-review-workspace .resume-candidate-actions button { margin: 0; font-size: 11px; padding: 3px 6px; min-height: 26px; }

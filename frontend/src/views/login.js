@@ -11,11 +11,11 @@ export default {
     const router = useRouter()
     const username = ref('')
     const password = ref('')
-    const memberAccess = ref(false), recovery=ref(false),recoveryError=ref(''),recoveryNotice=ref(''),recovering=ref(false)
+    const recovery=ref(false),recoveryError=ref(''),recoveryNotice=ref(''),recovering=ref(false)
 
     async function submit(event) {
       event.preventDefault()
-      if (await session.login(username.value, password.value, memberAccess.value)) {
+      if (await session.login(username.value, password.value)) {
         password.value = ''
         const next = route.query.next
         await router.replace(typeof next === 'string' && /^\/(?!\/)/.test(next) ? next : '/')
@@ -25,17 +25,18 @@ export default {
     return () => h('main', { class: 'login-layout' }, [
       h('section', { class: 'login-intro' }, [
         h('div', { class: 'login-orbit', 'aria-hidden': 'true' }, [h('i'), h('i'), h('i')]),
-        h('span', { class: 'brand' }, [h('i', { 'aria-hidden': 'true' }), 'StackClub 社栈']),
-        h('h1', '社团管理工作台'),
-        h('p', '集中处理成员、招新、活动、任务与社团档案。'),
+        h('span', { class: 'brand' }, h('img',{src:'/brand/stackclub-logo.svg',alt:'StackClub 社栈',width:240,height:64})),
+        h('p', {class:'login-eyebrow'}, '社团管理工作台'),
+        h('h1', ['让热爱相聚，',h('br'),'让协作有序。']),
+        h('p', '从一次相遇，到一起做成一件事。'),
+        h('div',{class:'login-stack-art','aria-hidden':'true'},[
+          h('div',{class:'login-stack-layer stack-layer-back'},[h('span','活动'),h('i'),h('i')]),
+          h('div',{class:'login-stack-layer stack-layer-front'},[h('img',{src:'/brand/stackclub-mark.svg',alt:'',width:44,height:44}),h('strong','一起，把事情做好。'),h('span','成员 · 活动 · 任务 · 知识')]),
+        ]),
       ]),
       h('section', { class: 'login-panel' }, [
-        h('h2', memberAccess.value ? '成员策划案协作登录' : '管理员登录'),
+        h('h2', '登录'),
       !recovery.value?h('form', { onSubmit: submit }, [
-          h('label', ['登录入口', h('select', { value: memberAccess.value ? 'member' : 'admin', onChange: event => { memberAccess.value = event.target.value === 'member' } }, [
-            h('option', { value: 'admin' }, '社长 / 部长 / 管理员'), h('option', { value: 'member' }, '成员（策划案协作）'),
-          ])]),
-          memberAccess.value ? h('p', '使用管理员批量发放的成员账号；可上传本部门策划案新版本并回复修改意见。') : null,
           h('label', ['账号', h('input', {
             required: true, autocomplete: 'username', maxlength: 80, value: username.value,
             onInput: event => { username.value = event.target.value },

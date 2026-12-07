@@ -12,7 +12,7 @@ export async function request(path, options = {}) {
   } catch {
     throw Object.assign(new Error('无法连接管理服务，请检查网络后重试'), { status: 0 })
   }
-  if (response.status === 401 && !['/admin-sessions', '/planning-sessions'].includes(path)) sessionExpiredHandler?.()
+  if (response.status === 401 && !['/admin-sessions', '/planning-sessions', '/workspace-sessions'].includes(path)) sessionExpiredHandler?.()
   let result
   try {
     result = await response.json()
