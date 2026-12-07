@@ -1,0 +1,12 @@
+{
+  "frozenAt": "2026-12-07T19:51:06.007358+08:00",
+  "protocol": "实现冻结后编写合成新题；同一开发者自编，不是独立盲测",
+  "sourceHashes": {
+    "backend/services/resume_screening.py": "11ceec5e0c0c8d5ac409bdfdc6d9bfe4d0d63e99c79670124428a9266263450b",
+    "backend/services/resume_extraction.py": "4c42d165232772f0859bd306c868e0c08d21c48d3c76a62fcad1479e73e5ca39",
+    "backend/services/resume_ocr.py": "74dfceb1e46bd43692c1d1a810f0d0c49e2e03f541b5061c1aaf78298ef22fd9",
+    "backend/routes/resume_screenings.py": "e8b3963854844f40e993ec417bc9e131931bd97220c447ecbb13ba6b227a8181",
+    "backend/routes/recruitment.py": "137f2b3c545b756c57c432d341de05c9aea1568633a0585eb165a23dbbab1e49",
+    "backend/services/conversation_context.py": "837955964c70b1dd30cab7077271c33e0e6139e8ce1a117e14ef2989d9ddaaf5"
+  }
+}

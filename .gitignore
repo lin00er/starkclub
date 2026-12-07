@@ -1,0 +1,39 @@
+__pycache__/
+node_modules/
+dist/
+*.sqlite3*
+.runtime/
+backend/uploads/
+.venv/
+*.model-key
+.env
+.env.*
+!.env.example
+
+# 本地缓存、测试产物与运行日志
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+*.log
+*.pid
+
+# 本地数据库及密钥；演示输入和运行所需静态资源继续保留
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.pem
+*.key
+*.p12
+*.pfx
+miniprogram/project.private.config.json
+
+# 操作系统临时文件
+.DS_Store
+Thumbs.db
+Desktop.ini

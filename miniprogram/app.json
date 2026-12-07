@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "pages/home/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "StackClub 绀炬爤"
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于核验是否处于活动签到地点范围，签到坐标不保存。"
+    }
+  },
+  "requiredPrivateInfos": [
+    "getLocation"
+  ]
+}

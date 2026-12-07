@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+openpyxl
+defusedxml
+pypdf
+langchain-core>=1.0,<2
+langchain-openai>=1.0,<2
+langchain-text-splitters>=1.0,<2
+rank-bm25>=0.2.2,<1
+cryptography>=44
+httpx>=0.28,<1
+rapidocr-onnxruntime>=1.2.3,<2
+pypdfium2>=4,<6
+Pillow>=10,<13

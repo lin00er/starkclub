@@ -1,0 +1,11 @@
+# 固定文本换行，保证跨平台检出与评测源码指纹一致。
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.pdf binary
+*.docx binary
+*.xlsx binary

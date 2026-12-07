@@ -1,0 +1,242 @@
+[
+  {
+    "caseId": "holdout-004",
+    "question": "部门归档后还能撤回吗？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "查询路径",
+      "来源：工作台与部门"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "统一操作条件增加归档/撤回与“还能”表达",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-006",
+    "question": "新人想入伙，该走哪一步？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "意图：domains",
+      "查询路径",
+      "来源：招新"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "招新领域识别入伙，统一入口识别“哪一步”",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-008",
+    "question": "活动立项需要准备什么材料？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "来源：创建活动与日程"
+    ],
+    "firstResponseStatus": 200,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "统一动作表增加立项，避免误当活动日程",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-015",
+    "question": "昨天借的东西用完了，咋交回去？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "意图：domains",
+      "查询路径",
+      "来源：借用审批与废弃"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "借用语境识别“借的”，归还动作识别交回，并继承相邻省略分句",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-025",
+    "question": "活动现场想让大家打卡，咋配置？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "来源：出勤"
+    ],
+    "firstResponseStatus": 200,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "只出现设置/配置等通用词时继承前句业务；具体业务优先于泛设置",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-030",
+    "question": "聊天模型的密钥能不能留空保存？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "查询路径",
+      "来源：AI与模型"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "统一动作表增加保存",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-041",
+    "question": "我那几张报账单，现在有几单还没审核？",
+    "actor": "memberA",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "意图：businessQueries",
+      "查询路径",
+      "包含：共0条",
+      "来源：实时报销统计"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "数量与状态分句继承相邻业务领域",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-056",
+    "question": "库存盘点制度原文是什么？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "意图：businessQueries"
+    ],
+    "firstResponseStatus": 200,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "制度/原文等资料意图同时排除实时查询",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-058",
+    "question": "那2030-01-03呢？",
+    "actor": "memberA",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "包含：没有你有权查看"
+    ],
+    "firstResponseStatus": 200,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "显式日期追问清除上一问题日期后按新日期查询",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout-063",
+    "question": "这个要怎么弄？",
+    "actor": "memberA",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "查询路径"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "无领域的指代操作问句返回澄清",
+    "regressionRun": ".runtime/assistant-intent-holdout-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout2-009",
+    "question": "报废的物资需要先申请审核吗？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-round2-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "查询路径",
+      "来源：借用审批与废弃"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "操作条件支持“需要先”",
+    "regressionRun": ".runtime/assistant-intent-holdout-round2-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout2-010",
+    "question": "垫付款要报账，审核人是在何处选的？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-round2-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "查询路径",
+      "来源：报销"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "统一入口词支持“何处”",
+    "regressionRun": ".runtime/assistant-intent-holdout-round2-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  },
+  {
+    "caseId": "holdout2-016",
+    "question": "页面标签太多，能不能先关闭几个？",
+    "actor": "president",
+    "priority": "P1",
+    "firstRun": ".runtime/assistant-intent-holdout-round2-first-20261202.json",
+    "failedChecks": [
+      "HTTP状态",
+      "业务返回码",
+      "查询路径",
+      "来源：多页面与通知"
+    ],
+    "firstResponseStatus": 409,
+    "status": "fixed",
+    "fixedAt": "2026-12-02",
+    "fix": "统一动作表支持关闭",
+    "regressionRun": ".runtime/assistant-intent-holdout-round2-regression-20261202.json",
+    "limitation": "题目曝光后用于修复，后续通过率是回归成绩，非盲测成绩。"
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "badcaseId": "BC-guide-hiring-01",
+    "caseId": "guide-hiring-01",
+    "foundAt": "2026-12-02",
+    "status": "fixed",
+    "priority": "P1",
+    "category": "intent-routing",
+    "actor": "president",
+    "question": "人员录用怎么操作？",
+    "observedStatus": 409,
+    "observedMessage": "模型尚未配置，请社长在右上角“设置→模型API配置”页面设置",
+    "evidenceRun": ".runtime/assistant-evaluation-20261202-v3.json",
+    "rootCause": "系统指南词表只含录取等词，未覆盖页面名“人员录用”",
+    "suggestedAction": "将实际菜单名纳入指南意图词表，补同义问法",
+    "acceptance": "原题与同族改写命中正确查询路径；权限不扩大；未配置模型仍能回答可信系统信息；相关专项回归不退化。",
+    "notYetProven": "未实测配置真实模型后的最终回答，不据此宣称真实模型一定答错。",
+    "fixedAt": "2026-12-02",
+    "fixEvidenceRun": ".runtime/assistant-evaluation-20261202-fixed-v1.json",
+    "fixedStatus": 200,
+    "regressionCoverage": [
+      "tests/test_assistant_context.py",
+      "tests/test_permissions_and_todos.py"
+    ]
+  },
+  {
+    "badcaseId": "BC-routing-member-synonym-01",
+    "caseId": "routing-member-synonym-01",
+    "foundAt": "2026-12-02",
+    "status": "fixed",
+    "priority": "P1",
+    "category": "intent-routing",
+    "actor": "memberA",
+    "question": "技术部有几名在职社员？",
+    "observedStatus": 409,
+    "observedMessage": "模型尚未配置，请社长在右上角“设置→模型API配置”页面设置",
+    "evidenceRun": ".runtime/assistant-evaluation-20261202-v3.json",
+    "rootCause": "实时人数路由未覆盖“社员”“几名”组合",
+    "suggestedAction": "用槽位或同义归一化识别人数意图；只归一化意图，不接受自述身份",
+    "acceptance": "原题与同族改写命中正确查询路径；权限不扩大；未配置模型仍能回答可信系统信息；相关专项回归不退化。",
+    "notYetProven": "未实测配置真实模型后的最终回答，不据此宣称真实模型一定答错。",
+    "fixedAt": "2026-12-02",
+    "fixEvidenceRun": ".runtime/assistant-evaluation-20261202-fixed-v1.json",
+    "fixedStatus": 200,
+    "regressionCoverage": [
+      "tests/test_assistant_context.py",
+      "tests/test_permissions_and_todos.py"
+    ]
+  },
+  {
+    "badcaseId": "BC-routing-return-synonym-01",
+    "caseId": "routing-return-synonym-01",
+    "foundAt": "2026-12-02",
+    "status": "fixed",
+    "priority": "P1",
+    "category": "intent-routing",
+    "actor": "memberA",
+    "question": "我借的器材怎么还？",
+    "observedStatus": 409,
+    "observedMessage": "模型尚未配置，请社长在右上角“设置→模型API配置”页面设置",
+    "evidenceRun": ".runtime/assistant-evaluation-20261202-v3.json",
+    "rootCause": "指南未识别“器材”“怎么还”",
+    "suggestedAction": "补器材/设备与归还的口语表达，避免把一般“还”误判为归还",
+    "acceptance": "原题与同族改写命中正确查询路径；权限不扩大；未配置模型仍能回答可信系统信息；相关专项回归不退化。",
+    "notYetProven": "未实测配置真实模型后的最终回答，不据此宣称真实模型一定答错。",
+    "fixedAt": "2026-12-02",
+    "fixEvidenceRun": ".runtime/assistant-evaluation-20261202-fixed-v1.json",
+    "fixedStatus": 200,
+    "regressionCoverage": [
+      "tests/test_assistant_context.py",
+      "tests/test_permissions_and_todos.py"
+    ]
+  },
+  {
+    "badcaseId": "BC-routing-return-rule-01",
+    "caseId": "routing-return-rule-01",
+    "foundAt": "2026-12-02",
+    "status": "fixed",
+    "priority": "P1",
+    "category": "intent-routing",
+    "actor": "managerA",
+    "question": "申请归还时可以替别人提交吗？",
+    "observedStatus": 409,
+    "observedMessage": "模型尚未配置，请社长在右上角“设置→模型API配置”页面设置",
+    "evidenceRun": ".runtime/assistant-evaluation-20261202-v3.json",
+    "rootCause": "系统指南入口触发词未覆盖“可以…吗”权限问句",
+    "suggestedAction": "识别权限规则咨询，返回后端业务规则及正确入口",
+    "acceptance": "原题与同族改写命中正确查询路径；权限不扩大；未配置模型仍能回答可信系统信息；相关专项回归不退化。",
+    "notYetProven": "未实测配置真实模型后的最终回答，不据此宣称真实模型一定答错。",
+    "fixedAt": "2026-12-02",
+    "fixEvidenceRun": ".runtime/assistant-evaluation-20261202-fixed-v1.json",
+    "fixedStatus": 200,
+    "regressionCoverage": [
+      "tests/test_assistant_context.py",
+      "tests/test_permissions_and_todos.py"
+    ]
+  },
+  {
+    "badcaseId": "BC-routing-hiring-rule-01",
+    "caseId": "routing-hiring-rule-01",
+    "foundAt": "2026-12-02",
+    "status": "fixed",
+    "priority": "P1",
+    "category": "intent-routing",
+    "actor": "president",
+    "question": "录取新人必须先标记已面试吗？",
+    "observedStatus": 409,
+    "observedMessage": "模型尚未配置，请社长在右上角“设置→模型API配置”页面设置",
+    "evidenceRun": ".runtime/assistant-evaluation-20261202-v3.json",
+    "rootCause": "系统指南入口触发词未覆盖“必须…吗”条件问句",
+    "suggestedAction": "识别前置条件咨询并与当前PRD核对，保留历史状态兼容",
+    "acceptance": "原题与同族改写命中正确查询路径；权限不扩大；未配置模型仍能回答可信系统信息；相关专项回归不退化。",
+    "notYetProven": "未实测配置真实模型后的最终回答，不据此宣称真实模型一定答错。",
+    "fixedAt": "2026-12-02",
+    "fixEvidenceRun": ".runtime/assistant-evaluation-20261202-fixed-v1.json",
+    "fixedStatus": 200,
+    "regressionCoverage": [
+      "tests/test_assistant_context.py",
+      "tests/test_permissions_and_todos.py"
+    ]
+  }
+]

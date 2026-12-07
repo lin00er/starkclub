@@ -1,0 +1,11 @@
+{
+  "appid": "touristappid",
+  "projectname": "StackClub",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "./",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "minified": true
+  }
+}

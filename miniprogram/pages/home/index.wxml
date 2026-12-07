@@ -1,0 +1,160 @@
+<view class="page">
+  <view wx:if="{{error}}" class="notice">{{error}}</view>
+  <view wx:if="{{notice}}" class="notice" user-select>{{notice}}</view>
+  <view wx:if="{{club}}">
+    <view class="title">{{club.name}}</view>
+    <view wx:if="{{club.description}}">{{club.description}}</view>
+    <view wx:if="{{club.achievements.length}}" class="heading">成果墙</view>
+    <view wx:for="{{club.achievements}}" wx:key="*this">{{item}}</view>
+  </view>
+  <button wx:else bindtap="loadClub" disabled="{{busy}}">加载社团介绍</button>
+
+  <block wx:if="{{!memberId}}">
+    <view class="heading">成员账号登录</view>
+    <form bindsubmit="passwordLogin">
+      <input name="username" placeholder="成员账号" maxlength="80" />
+      <input name="password" password placeholder="密码" maxlength="256" />
+      <button form-type="submit" disabled="{{busy}}">账号密码登录</button>
+    </form>
+    <view class="heading">微信成员登录</view>
+    <form bindsubmit="login">
+      <input name="invitation" placeholder="首次登录填邀请码" maxlength="100" />
+      <button form-type="submit" disabled="{{busy}}">微信登录</button>
+    </form>
+    <view class="heading">忘记密码</view>
+    <view>已绑定微信可验证后设置新密码；未绑定请联系社长核验并获取重置码，在管理端登录页找回。</view>
+    <form bindsubmit="recoverPassword">
+      <input name="newPassword" password value="{{recoveryPassword}}" bindinput="recoveryInput" data-field="recoveryPassword" placeholder="新密码（8～128位）" maxlength="128" />
+      <input name="confirmPassword" password value="{{recoveryConfirmation}}" bindinput="recoveryInput" data-field="recoveryConfirmation" placeholder="再次输入新密码" maxlength="128" />
+      <button form-type="submit" disabled="{{busy}}">微信验证并找回密码</button>
+    </form>
+    <view class="heading">社团招新</view>
+    <form bindsubmit="apply">
+      <input name="displayName" placeholder="姓名" maxlength="80" />
+      <input name="contact" placeholder="联系方式" maxlength="120" />
+      <input name="college" placeholder="学院（必填）" maxlength="120" />
+      <input name="major" placeholder="专业（必填）" maxlength="120" />
+      <view>想加入的部门（可多选）</view>
+      <checkbox-group name="departmentIds"><label wx:for="{{applicationDepartments}}" wx:key="id"><checkbox value="{{item.id}}" />{{item.name}}</label></checkbox-group>
+      <textarea name="introduction" placeholder="自我介绍（必填）" maxlength="3000" />
+      <block wx:for="{{fields}}" wx:key="label">
+        <view>{{item.label}}{{item.required ? '（必填）' : ''}}</view>
+        <input name="field-{{index}}" maxlength="2000" />
+      </block>
+      <button bindtap="selectAttachment" data-key="application" disabled="{{busy}}">{{attachments.application || '上传简历（必填，最多3 MB）'}}</button>
+      <button form-type="submit" disabled="{{busy}}">提交报名</button>
+      <view wx:if="{{feedbackKey === 'application' && (notice || error)}}" class="submission-feedback {{error ? 'failed' : 'success'}}">{{error || notice}}</view>
+    </form>
+    <form bindsubmit="lookup">
+      <input name="code" placeholder="报名查询码" maxlength="120" />
+      <button form-type="submit" disabled="{{busy}}">查询报名进度</button>
+    </form>
+  </block>
+  <block wx:else>
+    <button bindtap="subscribeMessages" disabled="{{busy}}">订阅微信事务提醒</button>
+    <view class="subscription-help">任务、审核结果和活动临近提醒需微信授权；一次订阅通常只能发送一条。</view>
+    <button bindtap="refreshMember" disabled="{{busy}}">刷新成员工作台</button>
+    <view wx:for="{{moduleErrors}}" wx:key="key" class="notice">
+      <view>{{item.message}}</view>
+      <button bindtap="retryModule" data-key="{{item.key}}" disabled="{{busy}}">重试此模块</button>
+    </view>
+    <view class="heading">我的账号设置</view>
+    <form bindsubmit="changeAccount">
+      <input name="currentPassword" password placeholder="当前密码（必填）" maxlength="256" />
+      <input name="username" placeholder="新账号名（选填）" maxlength="80" />
+      <input name="newPassword" password placeholder="新密码8～128位（选填）" maxlength="128" />
+      <input name="confirmPassword" password placeholder="再次输入新密码" maxlength="128" />
+      <button form-type="submit" disabled="{{busy}}">保存账号设置并重新登录</button>
+    </form>
+    <view class="heading">活动与签到</view>
+    <button bindtap="scan" disabled="{{busy}}">扫码签到</button>
+    <view wx:for="{{activities}}" wx:key="id" class="entry" id="activity-{{item.id}}">
+      <view>{{item.title}}</view>
+      <view>{{item.startLabel}} · {{item.location}} · 活动编号 {{item.id}}</view>
+    </view>
+    <view class="heading">我的任务</view>
+    <view wx:for="{{tasks}}" wx:key="id" class="entry" id="task-{{item.id}}">
+      <view>{{item.title}} · {{item.statusLabel}}{{item.overdue ? ' · 已超期' : (item.due_soon ? ' · 24 小时内截止' : '')}}</view>
+      <view>截止 {{item.dueLabel}}</view>
+      <view>{{item.requirements}}</view>
+      <view wx:if="{{item.review_note}}">{{item.review_note}}</view>
+      <button wx:if="{{item.status === 'pending'}}" bindtap="acceptTask" data-id="{{item.id}}" disabled="{{busy}}">接收任务</button>
+      <form wx:if="{{item.status === 'doing' || item.status === 'rejected'}}" bindsubmit="submitTask" data-id="{{item.id}}">
+        <textarea name="text" placeholder="填写交付说明" maxlength="5000" />
+        <button bindtap="selectAttachment" data-key="task{{item.id}}" disabled="{{busy}}">{{attachments['task' + item.id] || '选择交付附件'}}</button>
+        <button form-type="submit" disabled="{{busy}}">提交验收</button>
+      </form>
+    </view>
+    <view class="heading">文档知识库</view>
+    <view wx:for="{{documents}}" wx:key="id" class="entry">
+      <view>{{item.category}} · {{item.name}}</view>
+      <button bindtap="openFile" data-path="/documents/{{item.id}}/content" data-type="{{item.fileType}}" disabled="{{busy}}">打开文件</button>
+    </view>
+    <view class="heading">物资借用</view>
+    <view wx:for="{{inventory}}" wx:key="id" class="entry">
+      <view>{{item.name}} · 可借 {{item.available}}</view>
+      <form bindsubmit="borrow"><view>选择借用审核人（仅所选人或社长可处理）</view><radio-group name="reviewerId"><label wx:for="{{loanReviewers}}" wx:for-item="reviewer" wx:key="id"><radio value="{{reviewer.id}}" />{{reviewer.display_name}}</label></radio-group>
+        <input name="resourceId" value="{{item.id}}" hidden />
+        <input name="quantity" type="number" placeholder="借用数量" />
+        <input name="purpose" placeholder="借用用途" maxlength="1000" />
+        <input name="returnDate" placeholder="归还截止日期（YYYY-MM-DD）" maxlength="10" />
+        <button bindtap="selectAttachment" data-key="loan{{item.id}}" disabled="{{busy}}">{{attachments['loan' + item.id] || '上传借用凭据（选填，3 MB以内）'}}</button>
+        <button form-type="submit" disabled="{{busy}}">申请借用</button>
+        <view wx:if="{{feedbackKey === ('loan' + item.id) && (notice || error)}}" class="submission-feedback {{error ? 'failed' : 'success'}}">{{error || notice}}</view>
+      </form>
+    </view>
+    <view class="heading">批量借用申请</view>
+    <form bindsubmit="borrowBatch"><view>选择借用审核人（仅所选人或社长可处理）</view><radio-group name="reviewerId"><label wx:for="{{loanReviewers}}" wx:for-item="reviewer" wx:key="id"><radio value="{{reviewer.id}}" />{{reviewer.display_name}}</label></radio-group>
+      <checkbox-group name="resources">
+        <view wx:for="{{inventory}}" wx:key="id" class="entry">
+          <label><checkbox value="{{item.id}}" />{{item.name}} · 可用 {{item.available}}</label>
+          <input name="qty-{{item.id}}" type="number" placeholder="本项借用数量" />
+        </view>
+      </checkbox-group>
+      <input name="purpose" placeholder="本批借用用途" maxlength="1000" />
+      <input name="returnDate" placeholder="归还截止日期（YYYY-MM-DD）" maxlength="10" />
+      <button bindtap="selectAttachment" data-key="loan-batch" disabled="{{busy}}">{{attachments['loan-batch'] || '上传本批共用凭据（选填）'}}</button>
+      <button form-type="submit" disabled="{{busy}}">提交批量借用申请</button>
+      <view wx:if="{{feedbackKey === 'loan-batch' && (notice || error)}}" class="submission-feedback {{error ? 'failed' : 'success'}}">{{error || notice}}</view>
+    </form>
+    <view wx:for="{{loans}}" wx:key="id" class="entry" id="loan-{{item.id}}">{{item.resource_name}} × {{item.quantity}} · {{item.department_name}} · {{item.statusLabel}} · 归还截止 {{item.returnLabel}}</view>
+    <view class="heading">经费报销</view>
+    <form bindsubmit="reimburse"><view>选择报销审核人（不能选择本人）</view><radio-group name="reviewerId"><label wx:for="{{expenseReviewers}}" wx:for-item="reviewer" wx:key="id"><radio value="{{reviewer.id}}" />{{reviewer.display_name}}</label></radio-group>
+      <input name="amount" type="digit" placeholder="报销金额（元）" />
+      <input name="expenseStartDate" placeholder="事务开始日期（YYYY-MM-DD）" maxlength="10" />
+      <input name="expenseEndDate" placeholder="事务结束日期（YYYY-MM-DD）" maxlength="10" />
+      <input name="purpose" placeholder="报销用途" maxlength="1000" />
+      <input name="activityId" type="number" placeholder="活动编号（可选）" />
+      <button bindtap="selectAttachment" data-key="reimbursement" disabled="{{busy}}">{{attachments.reimbursement || '选择报销凭证'}}</button>
+      <button form-type="submit" disabled="{{busy}}">提交报销</button>
+      <view wx:if="{{feedbackKey === 'reimbursement' && (notice || error)}}" class="submission-feedback {{error ? 'failed' : 'success'}}">{{error || notice}}</view>
+    </form>
+    <view class="heading">历史报销单与审核</view>
+    <view wx:for="{{expenses}}" wx:key="id" class="entry expense-{{item.status}}" id="expense-{{item.id}}">
+      <view>{{item.reference_no || '历史单'}} · {{item.purpose}} · ¥{{item.amountLabel}} · {{item.statusLabel}}</view>
+      <view>{{item.display_name}} · {{item.department_name}}</view>
+      <view wx:if="{{item.review_note}}">审核说明 / 驳回理由：{{item.review_note}}</view>
+      <button wx:if="{{item.attachment_id}}" bindtap="openFile" data-path="/attachments/{{item.attachment_id}}" data-type="{{item.attachmentType}}" disabled="{{busy}}">查看凭证</button>
+      <button wx:for="{{item.files}}" wx:for-item="file" wx:key="id" bindtap="openFile" data-path="/reimbursement-files/{{file.id}}" data-type="{{file.fileType}}" disabled="{{busy}}">{{file.name}}</button>
+      <form wx:if="{{item.can_review &amp;&amp; item.status === 'pending'}}" bindsubmit="reviewExpense" data-id="{{item.id}}">
+        <radio-group name="decision"><label><radio value="approved" checked />通过</label><label><radio value="rejected" />驳回</label></radio-group>
+        <textarea name="reason" placeholder="审核说明（驳回必填）" maxlength="2000" />
+        <button form-type="submit" disabled="{{busy}}">提交审核</button>
+      </form>
+    </view>
+    <view class="heading">匿名投票</view>
+    <view wx:for="{{polls}}" wx:key="id" wx:for-item="poll" class="entry">
+      <view>{{poll.title}}</view>
+      <view wx:for="{{poll.options}}" wx:key="index" wx:for-item="option">
+        <view wx:if="{{poll.closed}}">{{option.label}} · {{option.count}} 票</view>
+        <button wx:else bindtap="vote" data-id="{{poll.id}}" data-choice="{{option.index}}" disabled="{{busy}}">{{option.label}}</button>
+      </view>
+    </view>
+    <view class="heading">通知</view>
+    <view wx:for="{{notifications}}" wx:key="id" class="entry" id="notice-{{item.id}}">
+      <view>{{item.message}}</view>
+      <button wx:if="{{item.target_type}}" bindtap="openNotification" data-type="{{item.target_type}}" data-id="{{item.target_id}}">查看相关事务</button>
+      <button wx:if="{{!item.read_at}}" bindtap="readNotification" data-id="{{item.id}}" disabled="{{busy}}">标为已读</button>
+    </view>
+  </block>
+</view>
