@@ -11,6 +11,8 @@ router = APIRouter(prefix='/api')
 
 
 def can_manage_check_in(db, actor, activity):
+    from ..services.permissions import department_scope_allows
+    if not department_scope_allows(actor,activity['department_id']):return False
     own = db.execute('SELECT department_id FROM members WHERE id=?', (actor['id'],)).fetchone()[0]
     return actor['role'] == 'president' or actor['id'] == activity['organizer_id'] or (actor['role'] == 'department_admin' and own is not None and own == activity['department_id'])
 

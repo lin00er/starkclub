@@ -22,10 +22,15 @@ export default {
     const submissions = ref([]), departments = ref([])
     const deletion = useBulkSelection(), submissionCategory = ref(''), submissionFolder = ref('all'), includeChildren = ref(true)
     const previewElement = ref(null), folderEditorOpen = ref(false)
+    const folderNameInput = ref(null)
+    const folderDraft = ref({ name: '', category: '会议记录', parentId: '' }), folderSource = ref('library')
+    const canCreateFolder = computed(() => hasFeature(props.account, 'documents.upload', ['president', 'department_admin'].includes(props.account.role)))
     const uploadName=ref(''),approvalId=ref(null),approvalDecision=ref('approved'),approvalReason=ref('')
     const approval=computed(()=>submissions.value.find(item=>item.id===approvalId.value&&item.can_review&&item.approval_status==='pending'))
     const selected = computed(() => documents.value.find(item => item.id === selectedId.value))
     const trail = computed(() => folderTrail(folders.value, folderId.value))
+    const childFolders = computed(() => folders.value.filter(item => item.category === category.value && item.parent_id === folderId.value
+      && (!search.value.trim() || item.name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))))
     const rows = computed(() => documents.value.filter(item => item.category === category.value
       && item.folder_id === folderId.value && Boolean(item.is_template) === templates.value
       && (!search.value.trim() || item.name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))))
@@ -161,30 +166,47 @@ export default {
     }
     function fileBrowser() {
       return h('section', { class: 'document-browser', 'aria-label': '文档库内容' }, [
+        h('header', { class: 'document-browser-heading' }, [h('strong', folderId.value == null ? category.value || '全部文档库' : trail.value.at(-1)?.name),
+          h('small', category.value ? childFolders.value.length + ' 个文件夹 · ' + rows.value.length + (templates.value ? ' 个模板' : ' 个文件') : categories.value.length + ' 个分类')]),
         h('nav', { class: 'document-breadcrumbs', 'aria-label': '文件夹路径' }, [
           button('全部文档库', () => { category.value = ''; folderId.value = selectedId.value = null }),
           category.value ? button(category.value, () => openFolder(category.value)) : null,
           ...trail.value.map(item => button(item.name, () => openFolder(item.category, item.id))),
         ]),
-        !category.value ? h('div', { class: 'document-category-grid' }, categories.value.map(item =>
-          button('▱ ' + item.name + '\n' + item.files + ' 个文件' + (item.templates ? ' · ' + item.templates + ' 个模板' : ''),
-            () => openFolder(item.name), { class: 'document-category-card' }))) : [
-          h('div', { class: 'document-actions' }, [
+        h('div', { class: 'document-actions document-folder-toolbar' }, [
+          button('↑ 上一级', () => trail.value.length ? openFolder(category.value, trail.value.at(-1).parent_id) : openFolder(''), { disabled: busy.value || !category.value }),
+          canCreateFolder.value ? button('新建文件夹', () => openFolderEditor(category.value || '社团文档', folderId.value), {
+            class: 'primary', disabled: busy.value || folderId.value != null && !folders.value.find(item => item.id === folderId.value)?.can_write,
+          }) : null,
+          props.account.role === 'president' && folderId.value != null ? button('删除当前空目录', deleteCurrentFolder) : null,
+        ]),
+        !category.value ? h('div', { class: 'document-explorer-list' }, h('table', { class: 'document-explorer-table' }, [
+          h('thead', h('tr', [h('th', '名称'), h('th', '内容')])),
+          h('tbody', categories.value.map(item => h('tr', { key: item.name }, [
+            h('td', button([h('span', { class: 'explorer-icon folder', 'aria-hidden': true }, '▰'), h('span', item.name)], () => openFolder(item.name), { class: 'explorer-open', title: '打开 ' + item.name })),
+            h('td', item.files + ' 个文件' + (item.templates ? ' · ' + item.templates + ' 个模板' : '')),
+          ]))),
+        ])) : [
+          h('div', { class: 'document-browser-filters' }, [h('div', { class: 'document-view-tabs' }, [
             button('文件', () => { templates.value = uploadTemplate.value = false; selectedId.value = null }, { 'aria-pressed': !templates.value }),
             templateCategories.includes(category.value) ? button('模板', () => { templates.value = uploadTemplate.value = true; selectedId.value = null },
               { 'aria-pressed': templates.value }) : null,
-            button('返回上一级', () => trail.value.length ? openFolder(category.value, trail.value.at(-1).parent_id) : openFolder('')),
-          ]),
-          h('label', ['搜索当前文件夹', h('input', { type: 'search', value: search.value, onInput: event => { search.value = event.target.value } })]),
-          h('div', { class: 'document-file-grid' }, [
-            ...folders.value.filter(item => item.category === category.value && item.parent_id === folderId.value).map(item =>
-              button('▱ ' + item.name, () => openFolder(item.category, item.id), { class: 'document-folder-card', key: 'folder-' + item.id })),
-            ...fileControls.rows.value.map(item => button((item.is_template ? '▧ ' : '▤ ') + item.name, () => openDocument(item.id),
-              { class: ['document-file-card', selectedId.value === item.id ? 'active' : ''], key: item.id, title: '预览 ' + item.name })),
-          ]),
+          ]), h('input', { type: 'search', 'aria-label': '搜索当前文件夹', placeholder: '搜索名称', value: search.value, onInput: event => { search.value = event.target.value } })]),
+          h('div', { class: 'document-explorer-list' }, h('table', { class: 'document-explorer-table' }, [
+            h('thead', h('tr', ['名称', '类型', '大小'].map(name => h('th', name)))),
+            h('tbody', [
+              ...childFolders.value.map(item => h('tr', { key: 'folder-' + item.id }, [
+                h('td', button([h('span', { class: 'explorer-icon folder', 'aria-hidden': true }, '▰'), h('span', item.name)], () => openFolder(item.category, item.id), { class: 'explorer-open', key: 'folder-' + item.id, title: '打开 ' + item.name })),
+                h('td', '文件夹'), h('td', '—'),
+              ])),
+              ...fileControls.rows.value.map(item => h('tr', { key: item.id, class: selectedId.value === item.id ? 'selected' : '' }, [
+                h('td', button([h('span', { class: 'explorer-icon', 'aria-hidden': true }, item.is_template ? '▧' : '▤'), h('span', item.name)], () => openDocument(item.id), { class: 'explorer-open', title: '预览 ' + item.name })),
+                h('td', item.is_template ? '模板' : item.name.split('.').pop().toUpperCase()), h('td', Math.max(1, Math.ceil((item.size || 0) / 1024)) + ' KB'),
+              ])),
+            ]),
+          ])),
           fileControls.pagination(),
-          !rows.value.length ? h('p', { class: 'empty' }, templates.value ? '当前文件夹暂无模板，可在下方上传。' : '当前文件夹暂无匹配文件。') : null,
-          props.account.role === 'president' ? folderCreation(category.value, folderId.value) : null,
+          !rows.value.length && !childFolders.value.length ? h('p', { class: 'document-browser-empty' }, search.value ? '没有找到匹配的文件或文件夹' : templates.value ? '当前文件夹暂无模板' : '此文件夹为空') : null,
         ],
       ])
     }
@@ -214,7 +236,7 @@ export default {
             filePicker({title:'选择文件',label:'文件（最多 8 MB）',accept:'.pdf,.txt,.md,.png,.jpg,.jpeg,.docx,.xlsx',limit:'PDF、Word、Excel、图片或文本 · 最多 8 MB',disabled:busy.value,onChange:event=>{uploadName.value=event.target.files?.[0]?.name||''}}),
             h('p',{class:'upload-file-name'},uploadName.value||'尚未选择文件'),
             templateCategories.includes(uploadCategory.value) ? h('label',{class:'document-template-choice'},[h('input', { type: 'checkbox', checked: uploadTemplate.value,
-              onChange: event => { uploadTemplate.value = event.target.checked } }), '上传为模板（不参与 AI 检索）']) : null,
+              onChange: event => { uploadTemplate.value = event.target.checked } }), '上传为模板（审核通过后支持 AI 检索）']) : null,
           ]),
           h('section',{class:'document-upload-properties'},[
           h('h3','文件属性与审批'),
@@ -222,7 +244,7 @@ export default {
           categoryField(),
           h('label', ['存放文件夹', h('select', { value: destination.value, onChange: event => { destination.value = event.target.value } }, [
             h('option', { value: '' }, '类别根目录'), ...folderOptions(uploadCategory.value),
-          ])]),
+          ]), canCreateFolder.value ? button('新建文件夹', () => openFolderEditor(uploadCategory.value, Number(destination.value) || null, 'upload'), { class: 'document-folder-create' }) : null]),
           h('label', ['可见范围', h('select', { name: 'access' }, [h('option', { value: 'members' }, '范围内成员'), h('option', { value: 'admins' }, '范围内管理员')])]),
           props.account.role === 'president' ? h('label', ['归属部门（不关联活动时生效）', h('select', { name: 'departmentId' }, [
             h('option', { value: '' }, '全社团'), ...departments.value.map(item => h('option', { value: item.id }, item.name)),
@@ -319,27 +341,52 @@ export default {
         submissionControls.pagination(),
       ])
     }
-    function folderCreation(currentCategory = submissionCategory.value || '会议记录', currentFolder = Number(submissionFolder.value) || null) {
-      const folder=folders.value.find(item=>item.id===currentFolder)
-      return h('div', [button(folderEditorOpen.value?'收起新建目录':'新建目录',()=>{folderEditorOpen.value=!folderEditorOpen.value}),
-        folderEditorOpen.value?h('form', { key:currentCategory+':'+currentFolder,onSubmit: event => {
-          event.preventDefault()
-          const element = event.currentTarget, values = new FormData(element)
-          run(async () => {
-            await api('/document-folders', 'POST', { name: values.get('name'), category: categoryName('其他', values.get('category')), parentId: Number(values.get('parentId')) || null })
-            element.reset();folderEditorOpen.value=false; await refresh(); notice.value = '目录已创建'
-          })
-        } }, [h('label', ['类别', h('input', { name: 'category', value: currentCategory, required: true, maxlength: 80 })]),
-          h('label', ['父目录（默认当前目录）', h('select', { name: 'parentId',value:currentFolder||'' }, [h('option', { value: '' }, '类别根目录'), ...folders.value.map(item => h('option', { value: item.id }, item.category + ' / ' + folderTrail(folders.value, item.id).map(folder => folder.name).join(' / ')))])]),
-          h('label', ['新目录名称', h('input', { name: 'name', required: true, maxlength: 80 })]), h('button', { disabled: busy.value }, '创建目录'),submissionFeedback(notice.value,error.value,busy.value)]) : null,
-        folder?button('删除当前空目录',()=>{
-          const name=window.prompt('请输入目录名称「'+folder.name+'」确认删除。仅可删除空目录。')
-          if(name===null)return
-          if(name!==folder.name){error.value='目录名称不一致，未执行删除';return}
-          if(!window.confirm('再次确认删除空目录「'+folder.name+'」？此操作不会删除任何文件。'))return
-          run(async()=>{await api('/document-folders/'+folder.id+'/deletion','POST',{name,confirmed:true});if(props.mode==='documents')openFolder(folder.category,folder.parent_id);else submissionFolder.value=folder.parent_id?String(folder.parent_id):'root';await refresh();notice.value='空目录已删除'})
-        }):null,
-      ])
+    function openFolderEditor(currentCategory, currentFolder = null, source = 'library') {
+      if (!canCreateFolder.value) return
+      folderDraft.value = { name: '', category: currentCategory || '社团文档', parentId: currentFolder == null ? '' : String(currentFolder) }
+      folderSource.value = source
+      error.value = notice.value = ''
+      folderEditorOpen.value = true
+    }
+    function deleteCurrentFolder() {
+      const folder = folders.value.find(item => item.id === folderId.value)
+      if (!folder || props.account.role !== 'president') return
+      const name = window.prompt('请输入目录名称「' + folder.name + '」确认删除。仅可删除空目录。')
+      if (name === null) return
+      if (name !== folder.name) { error.value = '目录名称不一致，未执行删除'; return }
+      if (!window.confirm('再次确认删除空目录「' + folder.name + '」？此操作不会删除任何文件。')) return
+      run(async () => {
+        await api('/document-folders/' + folder.id + '/deletion', 'POST', { name, confirmed: true })
+        openFolder(folder.category, folder.parent_id)
+        await refresh(); notice.value = '空目录已删除'
+      })
+    }
+    function folderDialog() {
+      return h(ElDialog, { modelValue: folderEditorOpen.value, title: '新建文件夹', width: '480px',
+        onOpened: () => folderNameInput.value?.focus(),
+        closeOnClickModal: false, closeOnPressEscape: !busy.value, showClose: !busy.value,
+        'onUpdate:modelValue': value => { if (!busy.value) folderEditorOpen.value = value },
+      }, { default: () => h('form', { class: 'document-folder-form', onSubmit: event => {
+        event.preventDefault()
+        return run(async () => {
+          const nextCategory = categoryName('其他', folderDraft.value.category), name = folderDraft.value.name.trim()
+          if (!name || /[/\\\x00-\x1f]/.test(name)) throw new Error('请填写有效的文件夹名称，不能包含斜杠或控制字符')
+          const result = await api('/document-folders', 'POST', { name, category: nextCategory, parentId: Number(folderDraft.value.parentId) || null })
+          await refresh()
+          if (folderSource.value === 'upload') {
+            uploadChoice.value = presetCategories.includes(nextCategory) ? nextCategory : '其他'
+            customCategory.value = uploadChoice.value === '其他' ? nextCategory : ''
+            destination.value = String(result.id)
+          } else openFolder(nextCategory, result.id)
+          folderEditorOpen.value = false; notice.value = '文件夹已创建'
+        })
+      } }, [
+        h('p', { class: 'document-folder-location' }, '创建位置：' + folderDraft.value.category + (folderDraft.value.parentId ? ' / ' + folderTrail(folders.value, Number(folderDraft.value.parentId)).map(item => item.name).join(' / ') : '')),
+        h('label', ['文件夹名称', h('input', { name: 'folderName', ref: folderNameInput, value: folderDraft.value.name, required: true, maxlength: 80,
+          placeholder: '例如：本学期会议记录', disabled: busy.value, onInput: event => { folderDraft.value.name = event.target.value } })]),
+        submissionFeedback(notice.value, error.value, busy.value),
+        h('div', { class: 'document-actions' }, [button('取消', () => { folderEditorOpen.value = false }), h('button', { type: 'submit', class: 'primary', disabled: busy.value }, '创建文件夹')]),
+      ]) })
     }
     return () => h('section', { class: ['document-library', 'compact-dashboard', { 'document-upload-page': props.mode === 'document-upload', 'document-browser-page': props.mode === 'documents' }] }, [
       error.value ? h('p', { role: 'alert' }, error.value) : null,
@@ -349,6 +396,7 @@ export default {
       props.mode === 'documents' ? h('div', { class: 'document-library-top compact-details' }, [directory(), h('div', { class: 'document-library-main' }, [preview(), fileBrowser()])]) : null,
       props.mode === 'document-upload' ? uploadSection() : null,
       ['document-uploads','document-approvals','document-delete'].includes(props.mode) ? submissionList() : null,
+      folderEditorOpen.value ? folderDialog() : null,
     ])
   },
 }

@@ -10,7 +10,9 @@ def conversation_title(db, questions, previous='新对话'):
     labels = [name for name, words in topics if any(any(word in question for word in words) for question in recent)]
     fallback = '与'.join(labels[:2]) if labels else previous if previous != '新对话' else '社团事务咨询'
     settings = db.execute('SELECT * FROM model_settings WHERE id=1').fetchone()
-    if settings is None:
+    from .assistant_runtime import currentRun,checkpoint
+    checkpoint()
+    if settings is None or currentRun.get() is not None:
         return fallback
     try:
         from .knowledge import model_client

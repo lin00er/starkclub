@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from backend.database import connect, initialize_database
 from tests import test_regressions as base
+from tests import test_permissions_and_todos as permissionTests
 
 
 class DocumentLibraryTests(unittest.TestCase):
@@ -19,6 +20,9 @@ class DocumentLibraryTests(unittest.TestCase):
     ok = base.RegressionTests.ok
     workbook = base.RegressionTests.workbook
     activity = base.RegressionTests.activity
+    grant = permissionTests.PermissionTodoTests.grant
+    provision = permissionTests.PermissionTodoTests.provision
+    login_as = permissionTests.PermissionTodoTests.login_as
 
     def folder(self, client=None, name='2026 年', category='会议记录', parentId=None):
         return self.ok((client or self.owner).post('/api/document-folders', json={
@@ -56,12 +60,8 @@ class DocumentLibraryTests(unittest.TestCase):
         self.assertIsNone(moved['folder_id'])
 
     def test_folder_and_preview_visibility_follow_document_access(self):
-        self.ok(self.managers[0].post('/api/document-folders',json={'name':'部长不能新建','category':'会议记录'}),403)
-        # 历史版本由部长创建的目录仍按原部门授权；新目录统一要求社长权限。
-        with closing(connect()) as db,db:
-            owner=db.execute("SELECT id FROM members WHERE role='department_admin' AND department_id=?",(self.departments[0],)).fetchone()[0]
-            parent=db.execute("INSERT INTO document_folders(owner_id,name,category) VALUES(?,'部门内部会议','会议记录')",(owner,)).lastrowid
-            child=db.execute("INSERT INTO document_folders(owner_id,parent_id,name,category) VALUES(?,?,'议程','会议记录')",(owner,parent)).lastrowid
+        parent = self.folder(self.managers[0], name='部门内部会议')
+        child = self.folder(self.managers[0], name='议程', parentId=parent)
         activityId = self.activity(self.departments[0])
         docId = self.upload(folderId=child, activityId=activityId)
         self.assertEqual(self.ok(self.managers[1].get('/api/document-folders')), [])
@@ -73,6 +73,50 @@ class DocumentLibraryTests(unittest.TestCase):
         self.assertEqual(self.ok(self.mobile[0].get('/api/document-folders')), [])
         self.ok(self.mobile[0].get(f'/api/documents/{docId}/preview'), 404)
         self.ok(self.guest.get('/api/document-folders'), 401)
+
+    def test_department_folder_creation_keeps_scope_depth_and_delete_restrictions(self):
+        parent = self.folder(self.managers[0], name='本部门归档')
+        self.assertTrue(next(item for item in self.ok(self.managers[0].get('/api/document-folders')) if item['id'] == parent)['can_write'])
+        self.assertNotIn(parent, [item['id'] for item in self.ok(self.managers[1].get('/api/document-folders'))])
+        self.ok(self.managers[1].post('/api/document-folders', json={'name': '跨部子目录', 'category': '会议记录', 'parentId': parent}), 403)
+        self.ok(self.managers[0].post('/api/document-folders', json={'name': '本部门归档', 'category': '会议记录'}), 409)
+        self.ok(self.managers[0].post('/api/document-folders', json={'name': '../错误', 'category': '会议记录'}), 422)
+        self.ok(self.managers[0].post(f'/api/document-folders/{parent}/deletion', json={'name': '本部门归档', 'confirmed': True}), 403)
+        for depth in range(2, 11):
+            parent = self.folder(self.managers[0], name=f'第{depth}层', parentId=parent)
+        self.ok(self.managers[0].post('/api/document-folders', json={'name': '第11层', 'category': '会议记录', 'parentId': parent}), 422)
+
+    def test_upload_grant_creates_own_folders_without_read_scope_escalation(self):
+        account = self.provision()
+        otherFolder = self.folder(self.managers[1], name='其他部门资料')
+        sharedFolder = self.folder(name='社团共享目录')
+        self.grant(self.memberIds[0], [('documents.read', 'all')])
+        user = self.login_as(account)
+        self.ok(user.post('/api/document-folders', json={'name': '只读不能新建', 'category': '会议记录'}), 403)
+        self.assertFalse(any(item['can_write'] for item in self.ok(user.get('/api/document-folders'))))
+        self.grant(self.memberIds[0], [('documents.read', 'all'), ('documents.upload', 'department')], revision=1)
+        user = self.login_as(account)
+        ownFolder = self.folder(user, name='本人资料')
+        child = self.folder(user, name='共享目录下本人资料', parentId=sharedFolder)
+        self.assertTrue({ownFolder, child} <= {item['id'] for item in self.ok(user.get('/api/document-folders'))})
+        self.ok(user.post('/api/document-folders', json={'name': '越权子目录', 'category': '会议记录', 'parentId': otherFolder}), 403)
+        self.ok(user.post('/api/documents', params={'name': '越权.txt', 'category': '会议记录', 'access': 'members', 'folderId': otherFolder}, content=b'private'), 403)
+        docId = self.ok(user.post('/api/documents', params={'name': '本人记录.txt', 'category': '会议记录', 'access': 'members', 'folderId': ownFolder}, content=b'notes'))['id']
+        self.ok(self.mobile[1].get(f'/api/documents/{docId}/content'), 404)
+        self.grant(self.memberIds[0], [('documents.read', 'all')], revision=2)
+        user = self.login_as(account)
+        own = next(item for item in self.ok(user.get('/api/document-folders')) if item['id'] == ownFolder)
+        self.assertFalse(own['can_write'])
+        self.ok(user.post('/api/document-folders', json={'name': '撤权后不能新建', 'category': '会议记录'}), 403)
+
+    def test_minister_upload_all_grant_cannot_create_other_department_child(self):
+        managerId = self.ok(self.managers[0].get('/api/admin-sessions/current'))['id']
+        otherFolder = self.folder(self.managers[1], name='其他部门')
+        self.grant(managerId, [('documents.upload', 'all')])
+        manager = self.client()
+        self.ok(manager.post('/api/admin-sessions', json={'username': 'manager0', 'password': 'integration-password'}))
+        self.folder(manager, name='授权后本部门目录')
+        self.ok(manager.post('/api/document-folders', json={'name': '跨部门仍被拦截', 'category': '会议记录', 'parentId': otherFolder}), 403)
 
     def test_text_docx_and_excel_previews_escape_uploaded_content(self):
         textId = self.upload(content=b'<script>alert(1)</script>')
@@ -95,7 +139,7 @@ class DocumentLibraryTests(unittest.TestCase):
         self.assertEqual(response.headers['cache-control'], 'private, no-store')
 
     def test_templates_are_separate_and_category_limits_ai_context(self):
-        templateId = self.upload(name='会议模板.txt', isTemplate=True, content='会议模板占位：机密占位信息'.encode())
+        templateId = self.upload(name='会议模板.txt', isTemplate=True, content='会议模板填写要求：请填写会议日期和参会人员。'.encode())
         self.upload(category='会议记录', content='团建会议决定周六去操场'.encode())
         self.upload(category='团建', content='团建活动地点是艺术中心'.encode())
         self.ok(self.owner.post('/api/documents', params={'name': '模板.txt', 'category': '规章制度', 'access': 'members', 'isTemplate': 'true'}, content=b'template'), 422)
@@ -113,9 +157,14 @@ class DocumentLibraryTests(unittest.TestCase):
             self.assertTrue(result['sources'])
             self.assertIn('操场', calls[0])
             self.assertNotIn('艺术中心', calls[0])
-            self.assertNotIn('机密占位', calls[0])
+            result = self.ok(self.owner.post('/api/knowledge-questions', json={'question': '会议模板需要填写什么', 'category': '会议记录'}))
+            source = next(item for item in result['sources'] if item['id'] == templateId)
+            self.assertTrue(source['isTemplate'])
+            self.assertIn('（模板）', source['name'])
+            self.assertIn('不代表实际活动', source['excerpt'])
+            self.assertIn('请填写会议日期和参会人员', str(calls))
         with closing(connect()) as db:
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM knowledge_chunks WHERE document_id = ?', (templateId,)).fetchone()[0], 0)
+            self.assertGreater(db.execute('SELECT COUNT(*) FROM knowledge_chunks WHERE document_id = ?', (templateId,)).fetchone()[0], 0)
 
     def test_attendance_summary_is_scoped_to_department_and_activity(self):
         activityIds = [self.activity(departmentId) for departmentId in self.departments]

@@ -769,10 +769,24 @@ CREATE TABLE IF NOT EXISTS resume_screenings (
     ai_note TEXT NOT NULL DEFAULT '',
     human_status TEXT CHECK(human_status IN ('qualified','pending','unqualified')),
     human_note TEXT NOT NULL DEFAULT '',
+    review_reason TEXT NOT NULL DEFAULT '',
     reviewed_by INTEGER REFERENCES members(id),
     reviewed_at TEXT,
     revision INTEGER NOT NULL DEFAULT 1,
     create_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(application_id,department_id)
+);
+
+CREATE TABLE IF NOT EXISTS resume_screening_history (
+    id INTEGER PRIMARY KEY,
+    application_id INTEGER NOT NULL REFERENCES applications(id),
+    department_id INTEGER NOT NULL REFERENCES departments(id),
+    revision INTEGER NOT NULL,
+    event_type TEXT NOT NULL CHECK(event_type IN ('ai','human','legacy')),
+    actor_id INTEGER REFERENCES members(id),
+    snapshot_json TEXT NOT NULL,
+    create_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(application_id,department_id,revision)
 );

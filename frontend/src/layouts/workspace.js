@@ -267,7 +267,7 @@ export default {
             ]),
           ]),
         ]),
-        h(Transition, { name: 'assistant-pop' }, { default: () => canOpen(pages.find(page => page.name === 'knowledge-assistant'), account) && assistant.open ? h(ResizableAssistant,{
+        h(Transition, { name: 'assistant-pop' }, { default: () => route.name !== 'knowledge-assistant' && canOpen(pages.find(page => page.name === 'knowledge-assistant'), account) && assistant.open ? h(ResizableAssistant,{
           size: assistantSize.value, 'onUpdate:size': value => { assistantSize.value = value },
           position:assistantPosition.value,'onUpdate:position':value=>{assistantPosition.value=value},
           role:'region','aria-label':'社团助手侧边对话',onKeydown:event=>{if(event.key==='Escape'&&!event.isComposing){event.preventDefault();closeAssistant()}}
@@ -276,7 +276,7 @@ export default {
           h('strong',{class:'assistant-brand'},[h(AssistantMascot),'社团助手']),h('div',[
           h('button',{type:'button','aria-label':'关闭助手侧边框',onClick:closeAssistant},'×'),
         ])]),h(AssistantChat,{compact:true,account})]}):null }),
-        canOpen(pages.find(page => page.name === 'knowledge-assistant'), account) ? h(FloatingAssistantLauncher, {
+        route.name !== 'knowledge-assistant' && canOpen(pages.find(page => page.name === 'knowledge-assistant'), account) ? h(FloatingAssistantLauncher, {
           ref:assistantButton,position:launcherPosition.value,open:assistant.open,'onUpdate:position':value=>{launcherPosition.value=value},
           onActivate:()=>{assistant.open?closeAssistant():assistant.open=true},
         }) : null,

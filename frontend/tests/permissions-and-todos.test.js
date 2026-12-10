@@ -40,7 +40,7 @@ test('合并审批仅呈现获授权类型，社长可见借用归还和废弃',
   assert.deepEqual(find(full(),node=>node?.props?.['aria-label']==='申请审批类型').children.map(node=>node.children),['借用申请','归还申请','废弃申请'])
 })
 
-test('待办从本人汇总接口加载并提供对应审批入口',async()=>{
+test('待办从本人汇总接口加载，仅展示本人事项不提供跨功能跳转',async()=>{
   const data=Object.fromEntries(['tasks','activities','loans','returns','disposals','documents','expenses','reviewHistory'].map(key=>[key,[]]))
   data.tasks=[{id:7,title:'本人任务',status:'doing'}]
   data.pendingReviews=[{kind:'归还审批',id:8,title:'相机归还',path:'/inventory/approvals?kind=return'}]
@@ -49,7 +49,7 @@ test('待办从本人汇总接口加载并提供对应审批入口',async()=>{
   await render.refresh()
   assert.ok(find(render(),node=>node?.type==='td'&&node.props?.title==='本人任务'))
   assert.equal(find(render(),node=>node?.type==='article'),undefined)
-  assert.ok(find(render(),node=>node?.props?.href==='#/inventory/approvals?kind=return'))
+  assert.equal(find(render(),node=>node?.props?.href==='#/inventory/approvals?kind=return'),undefined)
 })
 
 test('借用和归还提交按钮有主操作样式，反馈紧随按钮下方',async()=>{

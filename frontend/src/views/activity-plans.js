@@ -29,6 +29,7 @@ export default {
     const historical = computed(() => version.value && latestId.value !== version.value.id)
     const versionControls = useListControls(() => versions.value, item => ['V' + item.version_number, item.name, item.author_name, item.revision_note].join(' '))
     const aiPrompt=ref('')
+    const reviewTab = ref('ai')
     let loadedVersionId = null
     async function run(action) {
       if (busy.value) return
@@ -38,7 +39,7 @@ export default {
     }
     async function openVersion(id) {
       selected.value = null; focusedComment.value = null
-      if (id !== loadedVersionId) { quoteInput.value = ''; aiPrompt.value = ''; commentContent.value = '' }
+      if (id !== loadedVersionId) { quoteInput.value = ''; aiPrompt.value = ''; commentContent.value = ''; reviewTab.value = 'ai' }
       loadedVersionId = id || null
       version.value = null
       if (id) version.value = await api('/plan-versions/' + id)
@@ -77,6 +78,7 @@ export default {
       }
       const anchor = textAnchor(text, text.slice(0, start), quote)
       selected.value = { ...anchor, versionId: version.value.id }
+      reviewTab.value = 'comments'
       quoteInput.value = quote; error.value = ''; focusedComment.value = null
     }
     function bindPreview(event) {
@@ -142,7 +144,7 @@ export default {
     }
     function approvalForm() {
       const detail = version.value
-      return reviewing && detail.can_review && detail.approval_status === 'pending' ? h('form', { onSubmit: event => {
+      return reviewing && detail.can_review && detail.approval_status === 'pending' ? h('form', { class: 'plan-decision-form', onSubmit: event => {
         event.preventDefault()
         const data = new FormData(event.currentTarget), approved = event.submitter?.value === 'approved'
         run(async () => {
@@ -150,7 +152,7 @@ export default {
           await api('/plan-versions/' + detail.id + '/decision', 'PUT', { approved, reason: data.get('reason') })
           await loadVersions(detail.id); notice.value = approved ? '此版已审核通过' : '此版已驳回'
         })
-      } }, [h('label', ['审核意见（驳回必填）', h('input', { name: 'reason', maxlength: 2000 })]),
+      } }, [h('h3', '负责人审核决定'), h('p', '核对原件与修改意见后再提交，AI建议不会自动改变审批结果。'), h('label', ['审核意见（驳回必填）', h('textarea', { name: 'reason', maxlength: 2000 })]),
         h('button', { value: 'approved', disabled: busy.value }, '审核通过'), h('button', { value: 'rejected', disabled: busy.value }, '驳回策划案')]) : null
     }
     function uploadForm() {
@@ -177,6 +179,32 @@ export default {
           submissionFeedback(notice.value,error.value,busy.value),
         ]),
         h('p', '支持 DOCX、文字 PDF、TXT / Markdown，文字不超过 20 万字；上传后可在策划案批注中选择版本审阅。'),
+      ])
+    }
+    function aiPanel() {
+      const detail = version.value, report = detail.ai_review
+      return h('section', { class: 'plan-ai-review', 'aria-label': 'AI审阅建议' }, [
+        h('header', { class: 'plan-panel-heading' }, [h('div', [h('h3', 'AI 辅助审阅'), h('small', '建议仅对应 V' + detail.version_number + '，最终以负责人审核为准')]),
+          report ? h('span', { class: 'plan-report-badge' }, '已生成建议') : null]),
+        reviewing && detail.can_review ? h('details', { class: 'plan-ai-controls', open: !report }, [h('summary', report ? '调整审阅重点 / 重新生成' : '设置审阅重点'),
+          h('label', ['本次审阅要求（选填）', h('textarea', { value: aiPrompt.value, maxlength: 2000, disabled: busy.value,
+            placeholder: '例如：重点核对预算明细、分工与应急安排', onInput: event => { aiPrompt.value = event.target.value } })]),
+          button(report ? '重新 AI 审阅此版本' : 'AI 审阅此版本', async () => {
+            if (!window.confirm('将 V' + detail.version_number + ' 策划案正文及关联活动信息发送到已配置的聊天模型进行审阅，是否继续？')) return
+            await api('/plan-versions/' + detail.id + '/ai-reviews', 'POST', { prompt: aiPrompt.value })
+            await loadVersions(detail.id); notice.value = 'AI 审阅已完成，请负责人核对建议'
+          }, { class: 'primary' }),
+        ]) : null,
+        report ? [
+          h('div', { class: 'plan-report-meta' }, [h('span', '模型：' + report.model_name), h('span', report.create_time + ' UTC')]),
+          report.prompt ? h('details', { class: 'plan-report-requirements' }, [h('summary', '本次审阅要求'), h('p', report.prompt)]) : null,
+          h('article', { class: 'plan-ai-report' }, h(ChatMarkdown, { text: report.report })),
+          reviewing && detail.can_review ? h('div', { class: 'plan-report-actions' }, button('将建议填入意见草稿', async () => {
+            if (commentContent.value && !window.confirm('替换当前未保存的意见草稿？')) return
+            commentContent.value = ('AI审阅建议（待负责人核对）：\n' + report.report).slice(0, 5000)
+            selected.value = null; reviewTab.value = 'comments'
+          })) : null,
+        ] : h('div', { class: 'plan-report-empty' }, [h('strong', '尚未生成审阅建议'), h('p', detail.can_review ? '填写审阅重点后点击上方按钮，AI会给出总体判断、原文依据和修改建议。' : '负责人生成后，可在这里查看此版本的审阅建议。')]),
       ])
     }
     return () => h('section', { class: ['planning-page', { 'plan-detail-page': reviewDetail.value && version.value }] }, [
@@ -213,29 +241,22 @@ export default {
           historical.value ? h('p', { class: 'plan-history-notice' }, '正在查看历史版本，批注和回复只保存在此版本，不会定位到新稿。') : null,
           h('div', { class: 'plan-review-workspace' }, [
             h('section', { class: 'plan-original-preview', 'aria-label': '策划案原格式预览' }, [
+              h('header', { class: 'plan-original-heading' }, [h('strong', '策划案原件'), h('small', 'V' + version.value.version_number + ' · ' + (historical.value ? '历史版本' : '当前版本'))]),
               h('iframe', { key: version.value.id, src: '/api/plan-versions/' + version.value.id + '/content?preview=true', title: '策划案原格式预览', class: 'document-preview-frame', onLoad: bindPreview }),
             ]),
             h('aside', { class: 'plan-review-sidebar', 'aria-label': '策划案审阅与修改意见' }, [
-          h('details', { open: true, class: 'plan-ai-review functional-panel' }, [
-            h('summary', 'AI 辅助审阅'),
-
-            reviewing && version.value.can_review ? h('label',['本次审阅要求（选填）',h('textarea',{value:aiPrompt.value,maxlength:2000,placeholder:'例如：重点检查预算是否超支、宣传方案是否完整，并给出修改建议',onInput:event=>{aiPrompt.value=event.target.value}})]):null,
-            reviewing && version.value.can_review ? button(version.value.ai_review ? '重新 AI 审阅此版本' : 'AI 审阅此版本', async () => {
-              const detail = version.value
-              if (!window.confirm('将 V' + detail.version_number + ' 策划案正文及关联活动信息发送到已配置的聊天模型进行审阅，是否继续？')) return
-              await api('/plan-versions/' + detail.id + '/ai-reviews', 'POST', {prompt:aiPrompt.value})
-              await loadVersions(detail.id); notice.value = 'AI 审阅已完成，请负责人核对建议'
-            }) : null,
-            version.value.ai_review ? [h('small', 'V' + version.value.version_number + ' · ' + version.value.ai_review.model_name + ' · ' + version.value.ai_review.create_time + ' UTC'),
-              version.value.ai_review.prompt?h('p','审阅要求：'+version.value.ai_review.prompt):null,
-              h(ChatMarkdown, { text: version.value.ai_review.report }),
-              reviewing && version.value.can_review ? button('将建议填入意见草稿', async () => {
-                if (commentContent.value && !window.confirm('替换当前未保存的意见草稿？')) return
-                commentContent.value = ('AI审阅建议（待负责人核对）：\n' + version.value.ai_review.report).slice(0, 5000); selected.value = null
-              }) : null,
-            ] : h('p', '暂无 AI 审阅报告。由本部门部长或社长在策划案批注页发起。'),
-          ]),
-              approvalForm(), deleteForm(versions.value.find(item=>item.id===version.value.id)||{}),
+              h('nav', { class: 'plan-review-tabs', 'aria-label': '审阅内容' }, [
+                ['ai', 'AI建议'], ['comments', '批注（' + version.value.comments.filter(item => item.parent_id == null).length + '）'], ['decision', '人工审核'],
+              ].map(([key, label]) => h('button', { type: 'button', 'aria-pressed': reviewTab.value === key,
+                onClick: () => { reviewTab.value = key } }, label))),
+              h('div', { class: 'plan-review-tab-body', hidden: reviewTab.value !== 'ai' }, aiPanel()),
+              h('div', { class: 'plan-review-tab-body', hidden: reviewTab.value !== 'decision' }, [
+                h('div', { class: 'plan-decision-status' }, [h('strong', '当前状态：' + approvalLabels[version.value.approval_status]),
+                  h('p', version.value.reviewer_name || '由有权限的负责人审核'),
+                  version.value.review_note ? h('p', '审核意见：' + version.value.review_note) : null]),
+                approvalForm(), deleteForm(versions.value.find(item => item.id === version.value.id) || {}),
+              ]),
+              h('div', { class: 'plan-review-tab-body', hidden: reviewTab.value !== 'comments' }, [
               h('h3', '评论与批注 · V' + version.value.version_number),
               ...version.value.comments.filter(item => item.parent_id == null).map(commentCard),
               !version.value.comments.length ? h('p', '此版本暂无修改意见') : null,
@@ -247,6 +268,7 @@ export default {
                 h('label', ['修改意见附件（可选，最多 3 MB）', h('input', { name: 'attachment', type: 'file', accept: '.pdf,.docx,.txt,.png,.jpg,.jpeg,.xlsx', disabled: busy.value })]),
                 h('button', { disabled: busy.value }, '保存修改意见'),
               ]) : null,
+              ]),
             ]),
           ]),
         ] : null,

@@ -34,7 +34,6 @@ export default {
             h('h2', '社团工作概览'),
 
           ]),
-          h('button', { class: 'primary', onClick: () => emit('navigate', 'activities') }, '打开任务与活动'),
         ]),
         error.value ? h('p', { role: 'alert' }, error.value) : null,
 

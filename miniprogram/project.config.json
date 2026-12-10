@@ -1,11 +1,35 @@
 {
-  "appid": "touristappid",
+  "appid": "wxe4a5c89b97c73786",
   "projectname": "StackClub",
   "compileType": "miniprogram",
   "miniprogramRoot": "./",
   "setting": {
     "urlCheck": false,
     "es6": true,
-    "minified": true
-  }
+    "minified": true,
+    "postcss": false,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "enhance": false,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "editorSetting": {}
 }

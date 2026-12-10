@@ -41,14 +41,18 @@ async function view(component, mode='test', live=false, account={id:1,role:'pres
 }
 const findButton=(render,label)=>nodes(render(),n=>n?.type==='button'&&text(n)===label)[0]
 
-test('结束活动仅保留查看历史入口，近期活动仍可上传分工和签到',async()=>{
+test('活动详情显示安排与原地任务进度，不提供其他功能页快捷跳转',async()=>{
   const now=Date.now()/1000
   globalThis.fetch=async path=>reply(path==='/api/activities'?[{id:1,title:'已结束',status:'approved',start_at:now-3600,end_at:now-1800,location:'教室',expected_attendees:20,budget_cents:0},{id:2,title:'即将举办',status:'approved',start_at:now+3600,end_at:now+7200,location:'教室',expected_attendees:20,budget_cents:0}]:[])
-  const page=await view(Work,'activity-details',true);await page.refresh();await page.router.replace('/test?id=1')
-  assert.doesNotMatch(text(page.render()),/上传策划案|策划案批注与审核|查看分工|分配此活动任务|前往签到管理/)
-  assert.match(text(page.render()),/查看策划案/)
-  await page.router.replace('/test?id=2');assert.match(text(page.render()),/上传策划案/);assert.match(text(page.render()),/前往签到管理/)
-  page.dispose()
+  const page=await view(Work,'activity-details',true)
+  try{
+    await page.refresh();await page.router.replace('/test?id=1')
+    assert.doesNotMatch(text(page.render()),/上传策划案|策划案批注与审核|查看策划案|前往签到管理/)
+    await page.router.replace('/test?id=2')
+    assert.match(text(page.render()),/活动分工与进度/)
+    assert.doesNotMatch(text(page.render()),/前往分配|前往签到|上传策划案/)
+    assert.equal(nodes(page.render(),node=>node?.type==='a'&&String(node.props?.href).startsWith('#/')).length,0)
+  }finally{page.dispose()}
 })
 
 test('历史报销单按行显示且详情按需打开，申请页无历史按钮，审核不含付款',async()=>{

@@ -120,7 +120,7 @@ class AssistantConversationTests(unittest.TestCase):
                 return SimpleNamespace(content='正常回答')
             client.return_value.invoke.side_effect=failure
             session=self.message(session,'活动物资如何归还？')
-            self.assertEqual(session['revision'],3);self.assertNotIn('密钥',session['title']);self.assertEqual(session['messages'][-1]['text'],'正常回答')
+            self.assertEqual(session['revision'],3);self.assertNotIn('密钥',session['title']);self.assertEqual(session['messages'][-1]['citationCheck']['status'],'extractive_fallback');self.assertIn('原文',session['messages'][-1]['text'])
 
     def test_title_masks_old_scope_and_disabled_memory_does_not_send_old_questions(self):
         account=self.provision();self.grant(self.memberIds[0],[('assistant.use','all'),('members.read','all')])

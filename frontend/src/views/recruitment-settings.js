@@ -77,7 +77,6 @@ export default {
         h('nav', { class: 'approval-tabs', 'aria-label': '招新页面配置分类' }, [['appearance','整体样式'],['departments','部门介绍'],['albums','照片相册']].map(([value,label]) => h('button', { type:'button', 'aria-pressed':activeSection.value===value, onClick:()=>{activeSection.value=value} },label))),
         h('div', { class: 'document-actions' }, [
           h('button',{type:'button','aria-pressed':previewVisible.value,onClick:()=>{previewVisible.value=!previewVisible.value}},previewVisible.value?'收起样式预览':'展开样式预览'),
-          h('a', { href:publicUrl,target:'_blank',rel:'noopener' }, '打开公开招新页'),
         ]),
       ]),
       error.value ? h('p',{role:'alert'},error.value) : null,

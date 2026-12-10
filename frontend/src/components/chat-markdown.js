@@ -17,6 +17,20 @@ markdown.renderer.rules.fence = (tokens, index, options, environment, self) => {
   }
   return defaultFence(tokens, index, options, environment, self)
 }
+// 助手可说明菜单路径，但正文不提供切换功能页的链接。
+markdown.core.ruler.push('business-links-as-text',state=>{
+  for(const block of state.tokens){
+    const stack=[]
+    for(const token of block.children||[]){
+      if(token.type==='link_open'){
+        const href=token.attrGet('href')||''
+        const functional=/^#\/|^\/(?!api\/|\/)/.test(href)||/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/.*#\//i.test(href)
+        stack.push(functional)
+        if(functional){token.tag='span';token.attrs=[]}
+      }else if(token.type==='link_close'&&stack.pop())token.tag='span'
+    }
+  }
+})
 const defaultValidate = markdown.validateLink
 markdown.validateLink = url => defaultValidate(url) && /^(https?:|mailto:|#|\/(?!\/))/i.test(url)
 const defaultLink = markdown.renderer.rules.link_open || ((tokens, index, options, environment, self) => self.renderToken(tokens, index, options))

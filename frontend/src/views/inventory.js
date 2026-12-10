@@ -1,3 +1,4 @@
+import PageFilterReset from '../components/page-filter-reset.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { submissionFeedback } from '../components/submission-feedback.js'
 import { h, ref } from 'vue'
@@ -15,6 +16,7 @@ import { statusBadge } from '../components/status-badge.js'
 import { useBulkSelection } from '../components/bulk-selection.js'
 import {hasFeature} from '../components/feature-access.js'
 import {filePicker} from '../components/upload-file.js'
+import {useInventoryChoices} from '../components/inventory-choices.js'
 
 const loanStatuses = { pending: '待审批', approved: '借用中', rejected: '已退回', returned: '已归还' }
 const formatTime = value => value ? new Date(value * 1000).toLocaleString() : '历史记录未填写'
@@ -39,6 +41,7 @@ export default {
     const owner = hasFeature(props.account,'inventory.manage',props.account.role === 'president')
     const route = useRoute()
     const selection = useBulkSelection()
+    const requestChoices=useInventoryChoices(()=>inventory.value,{availableOnly:true})
     const stockControls=useListControls(()=>inventory.value,item=>[item.name,item.location,item.stocked_at,item.quantity,item.available].join(' '),[
       {key:'availability',label:'库存情况',value:item=>item.available===0?'empty':item.available<item.quantity?'borrowed':'available',options:()=>[['available','全部可用'],['borrowed','部分借出'],['empty','无可用库存']]},
       {key:'location',label:'存放地点',value:item=>item.location||'none',options:()=>[...new Set(inventory.value.map(item=>item.location||'none'))].map(value=>[value,value==='none'?'未填写':value])},
@@ -136,7 +139,7 @@ export default {
       return [
 
         props.mode === 'loan-approvals' ? button('查看全部借用记录', loanControls.reset) : null,
-        route.query.id ? h('a', { href: '#/departments/loans' }, '返回全部借用记录') : null,
+        route.query.id ? h(PageFilterReset,{label:'返回全部借用记录'}) : null,
         h('dl', { class: 'metrics' }, [['借用申请', loans.value.length], ['待审批', loans.value.filter(item => item.status === 'pending').length],
           ['借用中', loans.value.filter(item => item.status === 'approved').length], ['已归还', loans.value.filter(item => item.status === 'returned').length],
           ['借出总数量', loans.value.filter(item => item.status === 'approved').reduce((sum, item) => sum + item.quantity, 0)],
@@ -144,11 +147,11 @@ export default {
           .map(([label, value]) => h('div', { class: 'metric' }, [h('dt', label), h('dd', value)]))),
         loanControls.controls('搜索物资、部门、借用人'),
         props.mode === 'loan-approvals' ? [selection.toolbar(loanControls.rows.value.filter(item => item.can_review)),
-          ...['approved', 'rejected'].map(status => button(status === 'approved' ? '批量批准借用' : '批量退回借用', async () => {
+          h('div',{class:'loan-review-actions'},['approved', 'rejected'].map(status => button(status === 'approved' ? '批量批准借用' : '批量退回借用', async () => {
             if (!selection.ids.value.length) throw new Error('请先勾选待审批申请')
             if (!window.confirm('确认处理所选 ' + selection.ids.value.length + ' 项借用申请？')) return
             await api('/loan-review-batches', 'POST', { loanIds: selection.ids.value, status }); selection.clear(); await refresh()
-          }))] : null,
+          })))] : null,
         table([...(props.mode === 'loan-approvals' ? [['选择', item => h('input', { type: 'checkbox', disabled: busy.value || !item.can_review, checked: selection.ids.value.includes(item.id), 'aria-label': '选择' + item.resource_name, onChange: event => selection.toggle(item.id, event.target.checked) })]] : []),
           ['借用物资名称', item => item.resource_name], ['借用物资部门', item => item.department_name || '未分配'],
           ['借用人', item => item.display_name], ['借用数量', item => item.quantity],
@@ -160,7 +163,7 @@ export default {
             props.mode === 'loan-approvals' && item.can_review ? ['approved', 'rejected'].map(status => button(status === 'approved' ? '批准借用' : '退回', async () => {
               await api('/loans/' + item.id + '/status', 'PUT', { status }); await refresh()
             })) : null,
-            item.can_return ? h('a', { href: '#/inventory/returns' }, '申请归还') : item.return_pending ? '归还待审批' : null,
+            item.return_pending ? '归还待审批' : null,
           ]]], loanControls.rows.value),
         loanControls.pagination(),
         !loanControls.rows.value.length ? h('p', { class: 'empty' }, props.mode === 'loan-approvals' && loanControls.selected.value.status === 'pending'
@@ -172,9 +175,11 @@ export default {
       return [
         form([
           h('div',{class:'loan-batch-items'},[
-            h('h3','选择借用物资'),h('div', { class: 'loan-batch-list' }, borrowItems.value.map((row,index)=>h('div',{key:row.key,class:'loan-batch-row'},[
-              h('label',['物资 '+(index+1),h('select',{required:true,value:row.resourceId,onChange:event=>{row.resourceId=event.target.value}},[h('option',{value:''},'请选择物资'),...inventory.value.map(item=>h('option',{value:item.id,disabled:borrowItems.value.some(other=>other!==row&&Number(other.resourceId)===item.id)},item.name+' · 可用 '+item.available))])]),
-              h('label',['数量',h('input',{type:'number',required:true,min:1,max:100000,step:1,value:row.quantity,onInput:event=>{row.quantity=Number(event.target.value)}})]),
+            h('h3','选择借用物资'),requestChoices.controls('搜索物资名称或存放地点'),
+            h('p',{class:'inventory-choice-count',role:'status'},'可借用 '+requestChoices.filtered.value.length+' 种物资；仅可选择有可用库存的物资'),
+            h('div', { class: 'loan-batch-list' }, borrowItems.value.map((row,index)=>h('div',{key:row.key,class:'loan-batch-row'},[
+              h('label',['物资 '+(index+1),h('select',{required:true,value:row.resourceId,onChange:event=>{row.resourceId=event.target.value}},[h('option',{value:''},'请选择物资'),...requestChoices.options(row.resourceId).map(item=>h('option',{value:item.id,disabled:item.available<=0||borrowItems.value.some(other=>other!==row&&Number(other.resourceId)===item.id)},item.name+' · 可用 '+item.available+(item.location?' · '+item.location:'')))])]),
+              h('label',['数量',h('input',{type:'number',required:true,min:1,max:inventory.value.find(item=>String(item.id)===String(row.resourceId))?.available||1,step:1,value:row.quantity,onInput:event=>{row.quantity=Number(event.target.value)}})]),
               h('button',{type:'button',disabled:busy.value||borrowItems.value.length===1,onClick:()=>{borrowItems.value=borrowItems.value.filter(item=>item.key!==row.key)}},'移除此行'),
             ]))),h('button',{type:'button',disabled:busy.value||borrowItems.value.length>=100,onClick:()=>{borrowItems.value.push({key:++borrowKey,resourceId:'',quantity:1})}},'＋ 添加物资'),
           ]),
@@ -187,6 +192,7 @@ export default {
           })]),
           ]),
         ], '提交借用申请', async values => {
+          if(borrowItems.value.some(row=>{const item=inventory.value.find(item=>String(item.id)===String(row.resourceId));return !item||item.available<=0||!Number.isInteger(row.quantity)||row.quantity<1||row.quantity>item.available}))throw new Error('请选择有可用库存的物资，借用数量不能超过当前可用数量')
           const files = values.getAll('files').filter(file => file.size)
           if (files.length > 5 || files.reduce((sum, file) => sum + file.size, 0) > 10 * 1024 * 1024) throw new Error('凭据最多5个，每个3 MB，总计10 MB')
           const attachments = await Promise.all(files.map(encodeAttachment))

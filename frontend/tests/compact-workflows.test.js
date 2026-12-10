@@ -50,6 +50,30 @@ test('策划案上传无跨页按钮，批注先选版本再进入原格式和AI
   assert.equal(find(render(),node=>node?.type==='iframe'),undefined)
 })
 
+test('策划案审阅页签保留人工草稿和原件，AI建议填入后展开批注', async () => {
+  const activity = { id: 1, title: '合成活动', department_name: '宣传部' }
+  const version = { id: 3, version_number: 1, author_name: '甲', name: '计划.txt', approval_status: 'pending', can_review: true, comments: [], text_content: '策划正文',
+    ai_review: { report: '## 总体建议\n建议补充预算。\n### 1. 预算缺失\n**原文依据**\n> 策划正文\n**修改建议**\n列出费用明细。', model_name: '演示模型', create_time: '2026-12-09' } }
+  globalThis.fetch = async path => reply(path === '/api/activity-plans' ? [activity] : path.endsWith('/plan-versions') ? [version] : version)
+  globalThis.window = { confirm: () => true }
+  const render = await renderPage(Plans, 'activity-plan-review'); await render.refresh()
+  await find(render(), node => node?.type === 'button' && node.children === 'V1 · 最新').props.onClick()
+  const original = find(render(), node => node?.type === 'iframe').props.src
+  const tab = text => find(render(), node => node?.type === 'button' && node.children === text)
+  assert.equal(tab('AI建议').props['aria-pressed'], true)
+  await find(render(), node => node?.children === '将建议填入意见草稿').props.onClick()
+  assert.equal(tab('批注（0）').props['aria-pressed'], true)
+  const commentForm = find(render(), node => node?.props?.class === 'plan-new-comment')
+  find(commentForm, node => node?.props?.name === 'content').props.onInput({ target: { value: '人工核对后的意见草稿' } })
+  tab('人工审核').props.onClick()
+  assert.ok(find(render(), node => node?.props?.class === 'plan-decision-form'))
+  tab('AI建议').props.onClick()
+  tab('批注（0）').props.onClick()
+  assert.equal(find(find(render(), node => node?.props?.class === 'plan-new-comment'), node => node?.props?.name === 'content').props.value, '人工核对后的意见草稿')
+  assert.equal(find(render(), node => node?.type === 'iframe').props.src, original)
+  assert.ok(find(render(), node => node?.props?.class === 'plan-ai-report'))
+})
+
 test('权限默认部门卡片，分类可展开并将同一权限一次授予多位同学',async()=>{
   const data={members:[{id:2,display_name:'甲',role:'member',department_id:1,department_name:'宣传部',grants:[],revision:0},{id:3,display_name:'乙',role:'member',department_id:1,department_name:'宣传部',grants:[],revision:0}],catalog:[{code:'members.read',label:'成员查看',group:'成员',dependencies:[],globalOnly:false}],locked:[]}
   let payload
@@ -86,79 +110,41 @@ test('归还申请仅列出本人借用记录，即使他人记录错误标记�
   assert.equal(find(render(),node=>node?.children==='他人音箱 × 1'),undefined)
 })
 
-test('简历多选创建固定候选组，连续提问使用服务端对话版本',async()=>{
-  const candidates=[{id:4,display_name:'甲',introduction:'摄影',department_name:'宣传部',status:'interviewed'},{id:5,display_name:'乙',introduction:'策划',department_name:'宣传部',status:'applied'}]
-  let session={id:9,revision:0,candidates,messages:[]},created,sent=[]
-  globalThis.fetch=async(path,options={})=>{
-    if(path==='/api/applications')return reply(candidates)
-    if(path==='/api/recruitment-reviews/current')return reply({configured:true})
-    if(path==='/api/recruitment-review-sessions'&&options.method==='POST'){created=JSON.parse(options.body);return reply(session)}
-    if(path.endsWith('/messages')){const body=JSON.parse(options.body);sent.push(body);session={...session,revision:session.revision+1,messages:[...session.messages,{id:session.revision*2+1,role:'user',content:body.question},{id:session.revision*2+2,role:'assistant',content:'审阅意见'}]};return reply(session)}
-    return reply([])
-  }
+test('简历审阅只有要求、分组和人工审阅，不再请求历史对话',async()=>{
+  const paths=[]
+  globalThis.fetch=async path=>{paths.push(path);return reply(path==='/api/recruitment-reviews/current'?{configured:true}:[])}
   const render=await renderPage(ResumeReview,'recruitment-review');await render.refresh()
-  const list=find(render(),node=>node?.props?.class==='resume-candidate-list')
-  for(const item of list.children)find(item,node=>node?.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}})
-  await find(render(),node=>node?.type==='button'&&node.children==='用所选简历开始新对话').props.onClick()
-  assert.deepEqual(created.applicationIds,[4,5])
-  for(const text of ['分别概括经历','继续列出追问']){
-    const form=find(render(),node=>node?.props?.class==='resume-chat-composer')
-    form.children[0].props.onInput({target:{value:text}})
-    form.props.onSubmit({preventDefault(){}})
-    await new Promise(resolve=>setImmediate(resolve))
-  }
-  assert.deepEqual(sent.map(item=>item.revision),[0,1])
-  assert.ok(find(render(),node=>node?.props?.text==='审阅意见'))
+  const tabs=find(render(),node=>node?.props?.['aria-label']==='简历审阅流程')
+  assert.deepEqual(tabs.children.map(node=>node.children),['审阅要求','AI审阅','人工审阅'])
+  assert.equal(find(render(),node=>node?.props?.class==='resume-chat-composer'),undefined)
+  assert.ok(!paths.some(path=>path.includes('review-sessions')))
 })
 
-test('未配置模型仍可查看提取文字、OCR提示和所选部门要求',async()=>{
-  const calls=[]
-  globalThis.fetch=async path=>{
-    calls.push(path)
-    if(path==='/api/applications')return reply([{id:4,display_name:'甲',status:'applied'}])
-    if(path==='/api/recruitment-reviews/current')return reply({configured:false})
-    if(path==='/api/applications/4/resume-extraction')return reply({warning:'OCR请核对原件',segments:[{source:'第1页',method:'ocr',text:'摄影作品'}],requirements:[{id:1,name:'宣传部',requirements:'提供摄影作品'},{id:2,name:'技术部',requirements:''}]})
-    return reply([])
-  }
-  const render=await renderPage(ResumeReview,'recruitment-review');await render.refresh()
-  await find(render(),node=>node?.type==='button'&&node.children==='文字与部门要求').props.onClick()
-  const dialog=find(render(),node=>node?.props?.class==='resume-extraction-dialog')
-  assert.equal(dialog.props.modelValue,true)
-  const contents=dialog.children.default()
+test('没有模型仍可人工核对原文与要求，人工区没有历史补部门入口',async()=>{
+  const candidates=[{id:4,display_name:'甲',department_ids:[1],department_names:['宣传部'],status:'applied'},{id:5,display_name:'旧报名',department_ids:[],status:'applied'}]
+  globalThis.fetch=async path=>reply(path==='/api/recruitment-screenings'?[{applicationId:4,name:'甲',departmentId:1,departmentName:'宣传部',status:'applied',evidence:[]}]:path.endsWith('/resume-extraction')?{warning:'OCR请核对原件',segments:[{source:'第1页',method:'ocr',text:'摄影作品'}],requirements:[{id:1,requirements:'提供摄影作品'}]}:[])
+  const component={setup:()=>ResumeScreening.setup({applications:candidates,configured:false,mode:'human'},{emit:()=>{}})}
+  const render=await renderPage(component,'recruitment-review');await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(find(render(),node=>node?.props?.class==='screening-legacy'),undefined)
+  await find(render(),node=>node?.type==='button'&&node.children==='人工审阅').props.onClick()
+  const contents=find(render(),node=>node?.props?.class==='screening-detail-dialog').children.default()
   assert.ok(find(contents,node=>node?.children==='摄影作品'))
   assert.ok(find(contents,node=>node?.children==='提供摄影作品'))
-  assert.ok(find(contents,node=>node?.children==='尚未设置招新要求'))
-  assert.ok(find(contents,node=>node?.children==='OCR请核对原件'))
-  assert.ok(!calls.some(path=>path.endsWith('/messages')))
-  dialog.props['onUpdate:modelValue'](false)
-  assert.equal(find(render(),node=>node?.props?.class==='resume-extraction-dialog').props.modelValue,false)
 })
 
-test('按部门要求分析使用当前会话版本，取消替换保留草稿，失败可重试',async()=>{
-  const candidate={id:4,display_name:'甲',status:'applied'},sent=[]
-  let confirm=false
-  globalThis.window={confirm:()=>confirm}
+test('所选简历直接交给部门要求分析，失败保留勾选供重试',async()=>{
+  const sent=[],candidate={id:4,display_name:'甲',department_ids:[1],department_names:['宣传部'],status:'applied'}
   globalThis.fetch=async(path,options={})=>{
-    if(path==='/api/applications')return reply([candidate])
-    if(path==='/api/recruitment-reviews/current')return reply({configured:true})
-    if(path==='/api/recruitment-review-sessions'&&options.method==='POST')return reply({id:9,revision:3,candidates:[candidate],messages:[]})
-    if(path.endsWith('/messages')){sent.push(JSON.parse(options.body));return new Response(JSON.stringify({code:502,msg:'请重试'}),{status:502})}
-    return reply([])
+    if(path==='/api/recruitment-screening-batches'){sent.push(JSON.parse(options.body));return new Response(JSON.stringify({code:502,msg:'请重试'}),{status:502})}
+    return reply(path==='/api/recruitment-screenings'?[{applicationId:4,name:'甲',departmentId:1,departmentName:'宣传部',status:'applied',evidence:[]}]:[])
   }
-  const render=await renderPage(ResumeReview,'recruitment-review');await render.refresh()
-  find(render(),node=>node?.type==='input'&&node.props?.type==='checkbox').props.onChange({target:{checked:true}})
-  await find(render(),node=>node?.children==='用所选简历开始新对话').props.onClick()
-  find(render(),node=>node?.type==='textarea').props.onInput({target:{value:'原草稿'}})
-  find(render(),node=>node?.type==='button'&&node.children==='审阅要求').props.onClick()
-  assert.equal(find(render(),node=>node?.props?.class==='resume-review-layout compact-details').props.style.display,'none')
-  find(render(),node=>node?.type==='button'&&node.children==='对话审阅').props.onClick()
-  assert.equal(find(render(),node=>node?.type==='textarea').props.value,'原草稿')
-  find(render(),node=>node?.children==='按部门要求分析简历').props.onClick()
-  assert.equal(sent.length,0);assert.equal(find(render(),node=>node?.type==='textarea').props.value,'原草稿')
-  confirm=true;find(render(),node=>node?.children==='按部门要求分析简历').props.onClick()
-  await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(sent[0].revision,3);assert.match(sent[0].question,/最新的独立招新要求/)
-  assert.match(find(render(),node=>node?.type==='textarea').props.value,/原文证据及页码/)
+  const component={setup:()=>ResumeScreening.setup({applications:[candidate],configured:true,mode:'grouping'},{emit:()=>{}})}
+  const render=await renderPage(component,'recruitment-review');await new Promise(resolve=>setImmediate(resolve))
+  find(render(),node=>node?.props?.['aria-label']==='选择 甲').props.onChange({target:{checked:true}})
+  const button=()=>find(render(),node=>node?.type==='button'&&node.children==='按部门要求分析所选简历')
+  await button().props.onClick();assert.deepEqual(sent,[{departmentId:1,applicationIds:[4]}])
+  assert.equal(find(render(),node=>node?.props?.['aria-label']==='选择 甲').props.checked,true)
+  assert.equal(button().props.disabled,false)
   assert.ok(find(render(),node=>node?.props?.role==='alert'&&node.children==='请重试'))
 })
 
@@ -176,13 +162,14 @@ test('简历按部门三类展示，AI建议不放行，人工确认带证据依
     if(path.endsWith('/resume-extraction'))return reply({segments:[{source:'正文',text:'参与摄影'}],requirements:[{id:1,requirements:'摄影作品'}]})
     return reply([])
   }
-  const component={setup:()=>ResumeScreening.setup({applications:candidates,configured:true},{emit:()=>{updated++}})}
+  const component={setup:()=>ResumeScreening.setup({applications:candidates,configured:true,mode:'human'},{emit:()=>{updated++}})}
   const render=await renderPage(component,'recruitment-review');await new Promise(resolve=>setImmediate(resolve))
-  const buttons=find(render(),node=>node?.props?.['aria-label']==='简历分组').children
-  assert.deepEqual(buttons.map(button=>button.children),['合格 · 1','待判 · 1','不合格 · 1'])
-  buttons[0].props.onClick()
-  assert.equal(find(render(),node=>node?.type==='tbody').children.length,1)
-  await find(render(),node=>node?.children==='证据与人工审查').props.onClick()
+  const buttons=find(render(),node=>node?.props?.['aria-label']==='人工审阅分组').children
+  assert.deepEqual(buttons.map(button=>button.children),['合格 · 0','待审 / 待判 · 3','不合格 · 0'])
+  buttons[1].props.onClick()
+  assert.equal(find(render(),node=>node?.type==='tbody').children.length,3)
+  assert.equal(find(render(),node=>node?.children==='按部门要求分析所选简历'),undefined)
+  await find(render(),node=>node?.type==='button'&&node.children==='人工审阅').props.onClick()
   const dialog=()=>find(render(),node=>node?.props?.class==='screening-detail-dialog')
   assert.ok(find(dialog().children.default(),node=>node?.children==='参与摄影'))
   assert.ok(find(dialog().children.default(),node=>node?.children==='必备匹配 1 / 1'))
@@ -190,12 +177,34 @@ test('简历按部门三类展示，AI建议不放行，人工确认带证据依
   assert.ok(find(dialog().children.default(),node=>node?.type==='mark'&&node.children==='参与摄影'))
   const footer=()=>dialog().children.footer()
   find(footer(),node=>node?.type==='select').props.onChange({target:{value:'qualified'}})
+  find(footer(),node=>node?.props?.['aria-label']==='复核原因').props.onChange({target:{value:'supplement'}})
   find(footer(),node=>node?.type==='textarea').props.onInput({target:{value:'人工看过摄影作品并核实经历'}})
+  dialog().props['onUpdate:modelValue'](false)
+  await find(render(),node=>node?.type==='button'&&node.children==='人工审阅').props.onClick()
+  assert.equal(find(footer(),node=>node?.type==='textarea').props.value,'人工看过摄影作品并核实经历')
+  assert.equal(find(footer(),node=>node?.type==='select').props.value,'qualified')
+  assert.equal(find(footer(),node=>node?.props?.['aria-label']==='复核原因').props.value,'supplement')
   footer().props.onSubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,0)
   confirmed=true;footer().props.onSubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve))
   assert.equal(writes[0][0],'/api/recruitment-screenings/1/departments/1')
-  assert.deepEqual(writes[0][1],{status:'qualified',note:'人工看过摄影作品并核实经历',revision:2,materialHash:'a'.repeat(64),confirmed:true})
+  assert.deepEqual(writes[0][1],{status:'qualified',note:'人工看过摄影作品并核实经历',reason:'supplement',revision:2,materialHash:'a'.repeat(64),confirmed:true})
   assert.equal(updated,1);assert.equal(dialog().props.modelValue,false)
+})
+
+test('简历分组仅按AI建议归类，查看依据不能提交人工结论',async()=>{
+  const candidates=[{id:1,display_name:'候选甲',department_ids:[1],department_names:['宣传部']}]
+  globalThis.fetch=async path=>reply(path==='/api/recruitment-screenings'?[{applicationId:1,name:'候选甲',departmentId:1,departmentName:'宣传部',status:'applied',aiStatus:'qualified',humanStatus:'unqualified',humanNote:'作品归属无法确认',reviewerName:'复核员',reviewedAt:'2026-12-08 13:00:00',evidence:[]}]:path==='/api/departments'?[{id:1,name:'宣传部'}]:{segments:[],requirements:[]})
+  const component={setup:()=>ResumeScreening.setup({applications:candidates,configured:true,mode:'grouping'},{emit:()=>{}})}
+  const render=await renderPage(component,'recruitment-review');await new Promise(resolve=>setImmediate(resolve))
+  const groups=find(render(),node=>node?.props?.['aria-label']==='AI审阅分组').children
+  assert.deepEqual(groups.map(button=>button.children),['合格 · 1','待判 · 0','不合格 · 0'])
+  groups[0].props.onClick();await find(render(),node=>node?.children==='查看分组依据').props.onClick()
+  assert.ok(find(render(),node=>node?.children==='最终结论：不合格'))
+  assert.ok(find(render(),node=>node?.children==='人工已调整AI建议，以人工复核结果为准'))
+  assert.ok(find(render(),node=>node?.children==='人工依据：作品归属无法确认'))
+  const dialog=find(render(),node=>node?.props?.class==='screening-detail-dialog')
+  assert.equal(dialog.children.footer(),null)
+  assert.ok(find(render(),node=>node?.children==='按部门要求分析所选简历'))
 })
 
 test('活动起止时间只显示到分钟，日期时间输入也按分钟选择',async()=>{

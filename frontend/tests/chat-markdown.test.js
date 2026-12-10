@@ -21,9 +21,9 @@ test('模型或文档中的HTML、事件属性、危险链接和图片不能执�
   assert.match(markup, /&lt;script&gt;/)
 })
 
-test('安全来源链接可访问，外链使用独立窗口和隔离属性', () => {
+test('文件来源可预览，功能页链接为文字，外链使用隔离属性', () => {
   const markup = renderChatMarkdown('[页面](#/members/add)\n\n[文件](/api/documents/1/content)\n\n[网站](https://example.com)')
-  assert.match(markup, /href="#\/members\/add"/)
+  assert.doesNotMatch(markup, /href="#\/members\/add"/);assert.match(markup, /<span>页面<\/span>/)
   assert.match(markup, /href="\/api\/documents\/1\/content"/)
   assert.match(markup, /target="_blank" rel="noopener noreferrer"/)
   assert.equal(renderChatMarkdown(null), '')

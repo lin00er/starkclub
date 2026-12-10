@@ -16,6 +16,7 @@ from .work import actor_for
 from .roster import workbook_rows, upload
 from ..services.reimbursement_access import can_review, expense_allowed
 from ..services.approval_reviewers import assign_reviewer, validate_reviewer, selected_reviewer_allowed
+from ..services.permissions import department_scope_allows
 
 router = APIRouter(prefix="/api")
 
@@ -203,6 +204,8 @@ def actor_department(db, actor):
 def loan_manage_allowed(db, actor, row, capability=None):
     """物资管理员管理全社团借用，部长仅管理本部门；列表和审批使用同一规则。"""
     from ..services.permissions import explicit_scope,requestCapability
+    from ..services.permissions import department_scope_allows
+    if row is not None and not department_scope_allows(actor,row['department_id']):return False
     code=capability or requestCapability.get() or 'loans.read'
     if row is not None and code in ('loans.review','returns.review') and not selected_reviewer_allowed(actor,row):return False
     if row is not None:
@@ -211,6 +214,13 @@ def loan_manage_allowed(db, actor, row, capability=None):
     return row is not None and (actor['role'] == 'president' or actor.get('specialty') == 'assets'
         or (actor['role'] == 'department_admin' and row['department_id'] is not None
             and row['department_id'] == actor_department(db, actor)))
+
+
+def available_inventory(db,resourceId):
+    """借用提交和审批共用可用库存口径，待审申请不预占库存。"""
+    row=db.execute("""SELECT quantity-COALESCE((SELECT SUM(quantity) FROM loans
+        WHERE resource_id=i.id AND status='approved'),0) AS available FROM inventory i WHERE id=?""",(resourceId,)).fetchone()
+    return row['available'] if row else None
 
 
 @router.post("/loans")
@@ -230,9 +240,9 @@ def request_loan(body: LoanInput, request: Request, db: Database):
             return failure(403, '无权为该部门借用物资')
         if body.returnDeadline is not None and body.returnDeadline <= int(time.time()):
             return failure(422, '归还截止日期必须晚于当前时间')
-        resource = db.execute("SELECT quantity FROM inventory WHERE id = ?", (body.resourceId,)).fetchone()
-        if not resource or resource["quantity"] < body.quantity or not body.purpose.strip():
-            return failure(422, "请检查借用物资与数量")
+        available=available_inventory(db,body.resourceId)
+        if available is None or available<body.quantity or not body.purpose.strip():
+            return failure(422, "物资不存在、可用库存不足或借用用途为空")
         itemId = db.execute(
             "INSERT INTO loans(resource_id, member_id, department_id, quantity, purpose, return_deadline) VALUES (?, ?, ?, ?, ?, ?)",
             (body.resourceId, actor["id"], departmentId, body.quantity, body.purpose.strip(), body.returnDeadline),
@@ -273,8 +283,8 @@ def request_loan_batch(body:LoanBatch,request:Request,db:Database):
         if departmentId is not None and not department_allowed(db,actor,departmentId,activeOnly=True):return failure(403,'无权为该部门借用物资')
         if not body.purpose.strip() or body.returnDeadline is not None and body.returnDeadline<=int(time.time()):return failure(422,'请填写用途及未来的归还截止时间')
         for item in body.items:
-            row=db.execute('SELECT quantity FROM inventory WHERE id=?',(item.resourceId,)).fetchone()
-            if not row or item.quantity>row['quantity']:return failure(422,'物资不存在或申请数量超过库存总数，整批未提交')
+            available=available_inventory(db,item.resourceId)
+            if available is None or item.quantity>available:return failure(422,'物资不存在或申请数量超过可用库存，整批未提交')
         ids=[]
         validate_reviewer(db,'loans',body.reviewerId,departmentId,actor['id'])
         for item in body.items:
@@ -367,7 +377,7 @@ def list_loans(request: Request, db: Database):
                                 'can_review': bool(web and row['status'] == 'pending' and loan_manage_allowed(db, actor, row,'loans.review')),
                                 'return_pending': bool(db.execute("SELECT 1 FROM loan_returns WHERE loan_id=? AND status='pending'", (row['id'],)).fetchone()),
                                 'can_return': bool(row['status'] == 'approved' and row['member_id'] == actor['id']
-                                    and not db.execute("SELECT 1 FROM loan_returns WHERE loan_id=? AND status='pending'", (row['id'],)).fetchone())} for row in rows])
+                                    and not db.execute("SELECT 1 FROM loan_returns WHERE loan_id=? AND status='pending'", (row['id'],)).fetchone())} for row in rows if department_scope_allows(actor,row['department_id'])])
 
 
 @router.get('/loan-files/{fileId}')
@@ -381,7 +391,7 @@ def loan_file(fileId: int, request: Request, db: Database, preview: bool = False
         return error
     row = db.execute('''SELECT f.*,l.member_id,l.department_id FROM loan_files f
                         JOIN loans l ON l.id=f.loan_id WHERE f.id=?''', (fileId,)).fetchone()
-    if row is None or not (row['member_id'] == actor['id'] or (web and loan_manage_allowed(db, actor, row))):
+    if row is None or not department_scope_allows(actor,row['department_id']) or not (row['member_id'] == actor['id'] or (web and loan_manage_allowed(db, actor, row))):
         return failure(404, '凭据不存在或无权访问')
     if preview:
         return preview_response(row['name'], row['content_type'], row['content'])

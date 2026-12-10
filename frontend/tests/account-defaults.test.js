@@ -88,12 +88,12 @@ test('批量借用支持添加移除行，地点图不同地点颜色不同且�
   assert.ok(markup.includes('#6656da')&&markup.includes('#169888'))
 })
 
-test('简历卡片突出姓名部门并原页预览，移除本地证据且人员录用更名',async()=>{
-  globalThis.fetch=async path=>reply(path==='/api/applications'?[{id:2,display_name:'测试面试者',department_name:'宣传部',department_id:1,introduction:'摄影经历',attachment_id:9}]:path==='/api/recruitment-reviews/current'?{configured:true}:[])
+test('简历审阅只保留要求、AI分组和人工审阅，不提供对话工作区',async()=>{
+  globalThis.fetch=async path=>reply(path==='/api/recruitment-reviews/current'?{configured:true}:[])
   const view=await mounted(Resume);await view.refresh()
   const markup=await renderToString(createSSRApp({render:view.render}))
-  assert.match(markup,/resume-person-heading/);assert.match(markup,/resume-department/);assert.match(markup,/测试面试者/);assert.match(markup,/预览简历/)
-  assert.doesNotMatch(markup,/本地关键词证据/);assert.match(markup,/我是社栈AI助手/)
+  assert.match(markup,/审阅要求/);assert.match(markup,/AI审阅/);assert.match(markup,/人工审阅/)
+  assert.doesNotMatch(markup,/对话审阅|用所选简历开始新对话|历史未选部门/)
   assert.equal(pages.find(page=>page.name==='recruitment-interviews').label,'人员录用')
 })
 

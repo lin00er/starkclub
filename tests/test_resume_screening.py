@@ -59,6 +59,25 @@ class ResumeScreeningTests(unittest.TestCase):
         self.ok(self.owner.post(f'/api/applications/{item}/members',json={'displayName':'候选人','departmentId':self.departments[1]}),409)
         self.ok(self.owner.post(f'/api/applications/{item}/members',json={'displayName':'候选人','departmentId':self.departments[0]}))
 
+    def test_human_result_is_final_and_ai_rerun_cannot_overwrite_it(self):
+        item=self.application();self.requirements(0,'提供摄影作品');self.configure_model()
+        self.ok(self.generate(item,0,'supported'))
+        self.assertIsNone(self.row(item)['finalStatus'])
+        self.assertEqual(self.row(item)['finalSource'],'unreviewed')
+        self.ok(self.review(item,'unqualified',note='人工复核作品归属不清，暂不满足要求'))
+        row=self.row(item)
+        self.assertEqual((row['aiStatus'],row['finalStatus'],row['finalSource']),('qualified','unqualified','human'))
+        self.assertTrue(row['reviewerName']);self.assertTrue(row['reviewedAt'])
+        self.ok(self.generate(item,0,'supported'))
+        self.assertEqual(self.row(item)['finalStatus'],'unqualified')
+        self.assertIn('作品归属',self.row(item)['humanNote'])
+        self.assertEqual(self.ok(self.owner.get('/api/applications'))[0]['qualified_department_ids'],[])
+        self.ok(self.review(item,'qualified'))
+        self.assertEqual(self.row(item)['finalStatus'],'qualified')
+        self.requirements(0,'提供摄影作品与源文件')
+        self.assertEqual(self.row(item)['finalSource'],'stale')
+        self.assertIsNone(self.row(item)['finalStatus'])
+
     def test_pending_unqualified_stale_and_empty_confirmations_do_not_open_gate(self):
         item=self.application();self.requirements(0,'提供摄影作品')
         for status in ['pending','unqualified']:

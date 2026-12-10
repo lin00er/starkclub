@@ -12,17 +12,17 @@ def my_todos(request:Request,db:Database):
     actor,error,_=any_member_actor(request,db)
     if error is not None:return error
     memberId=actor['id']
-    activities=[dict(row) for row in db.execute("""SELECT DISTINCT a.id,a.title,a.status,a.start_at,a.end_at,a.location,a.organizer_id
+    activities=[dict(row) for row in db.execute("""SELECT DISTINCT a.id,a.title,a.status,a.start_at,a.end_at,a.location,a.organizer_id,a.department_id
         FROM activities a WHERE a.deleted_at IS NULL AND (a.organizer_id=? OR EXISTS(SELECT 1 FROM tasks t WHERE t.activity_id=a.id AND t.assignee_id=?)) ORDER BY a.start_at DESC""",(memberId,memberId))]
-    loans=[dict(row) for row in db.execute("""SELECT l.id,i.name AS title,l.status,l.quantity,l.return_deadline FROM loans l
+    loans=[dict(row) for row in db.execute("""SELECT l.id,i.name AS title,l.status,l.quantity,l.return_deadline,l.department_id FROM loans l
         JOIN inventory i ON i.id=l.resource_id WHERE l.member_id=? ORDER BY l.id DESC""",(memberId,))]
-    returns=[dict(row) for row in db.execute("""SELECT r.id,r.loan_id,i.name AS title,r.status,l.quantity,r.review_note FROM loan_returns r
+    returns=[dict(row) for row in db.execute("""SELECT r.id,r.loan_id,i.name AS title,r.status,l.quantity,r.review_note,l.department_id FROM loan_returns r
         JOIN loan_return_submissions s ON s.id=r.submission_id JOIN loans l ON l.id=r.loan_id JOIN inventory i ON i.id=l.resource_id
         WHERE s.submitted_by=? OR l.member_id=? ORDER BY r.id DESC""",(memberId,memberId))]
-    tasks=[dict(row) for row in db.execute('SELECT id,title,status,deadline,activity_id,requirements,review_note FROM tasks WHERE assignee_id=? ORDER BY deadline',(memberId,))]
-    documents=[dict(row) for row in db.execute('SELECT id,name AS title,approval_status AS status,review_note,deleted_at,create_time FROM documents WHERE owner_id=? ORDER BY id DESC',(memberId,))]
-    expenses=[dict(row) for row in db.execute('SELECT id,purpose AS title,reference_no,status,amount_cents,review_note FROM reimbursements WHERE member_id=? ORDER BY id DESC',(memberId,))]
-    disposals=[dict(row) for row in db.execute('SELECT x.id,i.name AS title,x.status,x.quantity,x.review_note FROM inventory_disposal_requests x JOIN inventory i ON i.id=x.resource_id WHERE x.member_id=? ORDER BY x.id DESC',(memberId,))]
+    tasks=[dict(row) for row in db.execute('SELECT id,title,status,deadline,activity_id,requirements,review_note,department_id FROM tasks WHERE assignee_id=? ORDER BY deadline',(memberId,))]
+    documents=[dict(row) for row in db.execute('SELECT d.id,d.name AS title,d.approval_status AS status,d.review_note,d.deleted_at,d.create_time,COALESCE(a.department_id,d.department_id) AS department_id FROM documents d LEFT JOIN activities a ON a.id=d.activity_id WHERE d.owner_id=? ORDER BY d.id DESC',(memberId,))]
+    expenses=[dict(row) for row in db.execute('SELECT id,purpose AS title,reference_no,status,amount_cents,review_note,department_id FROM reimbursements WHERE member_id=? ORDER BY id DESC',(memberId,))]
+    disposals=[dict(row) for row in db.execute('SELECT x.id,i.name AS title,x.status,x.quantity,x.review_note,x.department_id FROM inventory_disposal_requests x JOIN inventory i ON i.id=x.resource_id WHERE x.member_id=? ORDER BY x.id DESC',(memberId,))]
     # 审批待办使用同一业务权限规则读取，保持功能范围隔离。
     from ..services.permissions import requestCapability,effective_actor
     from ..services.reimbursement_access import expense_allowed
@@ -70,8 +70,17 @@ def my_todos(request:Request,db:Database):
                     if scoped_activity(db,scoped,row['activity_id']) is not None and allowed_feature(db,scoped,row['activity_id'],code) and selected_reviewer_allowed(scoped,row):
                         pending.append({'kind':kind,'id':row['id'],'title':'策划案 V'+str(row['version_number']),'path':'/activities/plan-review?activityId='+str(row['activity_id'])})
         finally:requestCapability.reset(token)
-    history=[dict(row) for row in db.execute("""SELECT '文档审核' AS kind,id,name AS title,approval_status AS status,update_time FROM documents WHERE reviewed_by=?
-        UNION ALL SELECT '报销审核',id,purpose,status,update_time FROM reimbursements WHERE reviewed_by=?
-        UNION ALL SELECT '归还审批',id,'物资归还',status,update_time FROM loan_returns WHERE reviewed_by=?
-        UNION ALL SELECT '废弃审批',id,'物资废弃',status,update_time FROM inventory_disposal_requests WHERE reviewed_by=? ORDER BY update_time DESC""",(memberId,memberId,memberId,memberId))]
+    history=[dict(row) for row in db.execute("""SELECT '文档审核' AS kind,id,name AS title,approval_status AS status,update_time,COALESCE((SELECT department_id FROM activities WHERE id=documents.activity_id),department_id) AS department_id FROM documents WHERE reviewed_by=?
+        UNION ALL SELECT '报销审核',id,purpose,status,update_time,department_id FROM reimbursements WHERE reviewed_by=?
+        UNION ALL SELECT '归还审批',id,'物资归还',status,update_time,(SELECT department_id FROM loans WHERE id=loan_returns.loan_id) FROM loan_returns WHERE reviewed_by=?
+        UNION ALL SELECT '废弃审批',id,'物资废弃',status,update_time,department_id FROM inventory_disposal_requests WHERE reviewed_by=? ORDER BY update_time DESC""",(memberId,memberId,memberId,memberId))]
+    from ..services.permissions import department_scope_allows
+    activities=[row for row in activities if department_scope_allows(actor,row['department_id'],public=True)]
+    loans=[row for row in loans if department_scope_allows(actor,row['department_id'])]
+    returns=[row for row in returns if department_scope_allows(actor,row['department_id'])]
+    tasks=[row for row in tasks if department_scope_allows(actor,row['department_id'])]
+    documents=[row for row in documents if department_scope_allows(actor,row['department_id'])]
+    expenses=[row for row in expenses if department_scope_allows(actor,row['department_id'])]
+    disposals=[row for row in disposals if department_scope_allows(actor,row['department_id'])]
+    history=[row for row in history if department_scope_allows(actor,row['department_id'])]
     return success({'activities':activities,'loans':loans,'returns':returns,'tasks':tasks,'documents':documents,'expenses':expenses,'disposals':disposals,'pendingReviews':pending,'reviewHistory':history})

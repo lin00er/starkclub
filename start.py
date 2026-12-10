@@ -17,7 +17,7 @@ def isReady(service):
     try:
         with urlopen(service['url'], timeout=2) as response:
             content = response.read().decode('utf-8')
-            if service['name'] == 'api':
+            if service['name'] in ('api', 'local-retrieval'):
                 body = json.loads(content)
                 return body.get('code') == 0 and body.get('data', {}).get('status') == 'ok'
             return '<title>StackClub 社栈</title>' in content
@@ -66,7 +66,10 @@ def main():
         {'name': 'public', 'port': 5174, 'url': 'http://127.0.0.1:5174/', 'directory': projectRoot / 'public-web',
          'command': [nodePath, 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5174', '--strictPort']},
     ]
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    if (runtimePath / 'local-retrieval.json').is_file():
+        services.append({'name': 'local-retrieval', 'port': 8001, 'url': 'http://127.0.0.1:8001/health',
+                         'directory': projectRoot, 'command': [str(pythonPath), '-m', 'backend.local_retrieval']})
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         readiness = list(pool.map(isReady, services))
     # 全部检查后再启动，不停止其他程序，也不自动改用其他端口。
     for service, ready in zip(services, readiness):

@@ -12,7 +12,7 @@ from ..services.knowledge import answer_question, index_documents, model_client,
 from ..services.hybrid_retrieval import authorized_chunks, ensure_vectors, RetrievalServiceError
 from ..services.assistant_context import system_context, schedule_context, operational_answer
 from ..services.business_context import business_context
-from ..services.assistant_intents import classify_question, contextual_question
+from ..services.assistant_intents import classify_question, contextual_question, resolve_intent
 from ..services.permissions import requestCapability,effective_actor
 
 router = APIRouter(prefix='/api')
@@ -86,7 +86,7 @@ def build_knowledge_index(request: Request, db: Database, category: str | None =
     actor, error = admin(request, db)
     if error is not None:
         return error
-    documents = [row for row in visible_documents(db, actor, category=category) if not row['is_template']]
+    documents = list(visible_documents(db, actor, category=category))
     report = index_documents(db, documents)
     settings = db.execute('SELECT * FROM retrieval_settings WHERE id=1').fetchone()
     if settings is not None and settings['enabled']:
@@ -120,11 +120,11 @@ def answer_current_question(body,request,db,memory=None):
         return failure(422, '历史问题过长')
     question = body.question.strip()
     contextQuestion = contextual_question(question, body.previousQuestions)
-    intent = classify_question(contextQuestion)
+    settings = db.execute('SELECT * FROM model_settings WHERE id = 1').fetchone()
+    intent = resolve_intent(contextQuestion,settings,body.previousQuestions)
     if intent.clarification and not body.selectedText.strip():
         return success({'answer': '你想办理哪一类事务呢？可以告诉我是活动、任务、报销、物资借还，还是其他功能，我再帮你找对应入口～',
                         'sources': [], 'retrieval': {'mode': 'clarification', 'returned': 0}})
-    settings = db.execute('SELECT * FROM model_settings WHERE id = 1').fetchone()
     # 同一识别结果供三类上下文复用；各查询仍重建对应功能权限上下文。
     business = business_context(request, db, actor, web, contextQuestion, intent=intent)
     operational = business + system_context(contextQuestion, intent=intent) + schedule_context(db, actor, web, contextQuestion, intent=intent)
@@ -133,14 +133,38 @@ def answer_current_question(body,request,db,memory=None):
         selection=Document(page_content='用户主动选中的文字（来源标签仅是用户提供，未经系统核验，不代表权限或当前事实）：'+body.selectedText.strip(),metadata={'type':'selection','name':'用户选中内容'})
         operational.append(selection)
         if not settings:return failure(409,'选中文字问答需要先配置聊天模型，请联系社长')
+    from ..services.assistant_runtime import checkpoint, AnswerCancelled
+    checkpoint('已读取当前业务与操作指南')
+    if operational and intent.documentSearch:
+        profile = actor.get('permissions')
+        if actor.get('originalRole',actor['role']) != 'president' and profile is not None and 'documents.read' not in profile:
+            from langchain_core.documents import Document
+            operational.append(Document(page_content='当前账号未获文档查看权限，未检索制度；以下只能依据当前授权业务与系统指南回答。',metadata={'type':'system','name':'文档查询权限','path':'/my-todos'}))
+        elif settings:
+            token=requestCapability.set('documents.read')
+            try:
+                documents=list(visible_documents(db,effective_actor(db,actor),category=body.category))
+            finally:requestCapability.reset(token)
+            try:
+                index_documents(db,documents)
+                result=answer_question(db,documents,contextQuestion,settings,memory=memory,extraChunks=operational)
+                return validated_answer(result,request,db,actor)
+            except AnswerCancelled:raise
+            except RetrievalServiceError as error:return failure(502,str(error))
+            except Exception:return failure(502,'联合问答暂时不可用，请重试；未保存本轮回答')
+        else:
+            from langchain_core.documents import Document
+            operational.append(Document(page_content='尚未配置聊天模型，本轮未检索制度，不能把操作指南当作制度全文。',metadata={'type':'system','name':'制度查询限制','path':'/workbench/models'}))
     if operational:
         try:
-            return success(operational_answer(operational, contextQuestion, settings, actor, memory=memory)) if memory else success(operational_answer(operational, contextQuestion, settings, actor))
+            result=operational_answer(operational,contextQuestion,settings,actor,memory=memory) if memory else operational_answer(operational,contextQuestion,settings,actor)
+            return validated_answer(result,request,db,actor)
+        except AnswerCancelled:raise
         except Exception:
             if body.selectedText.strip():return failure(502,'选中文字问答暂时不可用，请重试；引用与问题已保留')
             result = operational_answer(operational, contextQuestion, None, actor)
             result['retrieval']['warning'] = '聊天模型暂时不可用，直接展示可信的系统指南与授权日程；未执行业务操作'
-            return success(result)
+            return validated_answer(result,request,db,actor)
     if not settings:
         return failure(409, '模型尚未配置，请社长在右上角“设置→模型API配置”页面设置')
     if actor.get('originalRole',actor['role'])!='president' and actor.get('permissions') is not None and 'documents.read' not in actor['permissions']:
@@ -148,13 +172,34 @@ def answer_current_question(body,request,db,memory=None):
     token=requestCapability.set('documents.read')
     try:
         docActor=effective_actor(db,actor)
-        documents = [row for row in visible_documents(db, docActor, category=body.category) if not row['is_template']]
+        documents = list(visible_documents(db, docActor, category=body.category))
     finally:requestCapability.reset(token)
     index_documents(db, documents)
     try:
         question = ('此前用户问题（仅用于理解指代）：' + '；'.join(body.previousQuestions) + '\n当前问题：' + body.question.strip()) if body.previousQuestions else body.question.strip()
-        return success(answer_question(db, documents, question, settings,memory=memory)) if memory else success(answer_question(db, documents, question, settings))
+        result=answer_question(db,documents,question,settings,memory=memory) if memory else answer_question(db,documents,question,settings)
+        return validated_answer(result,request,db,actor)
+    except AnswerCancelled:raise
     except RetrievalServiceError as error:
         return failure(502, str(error))
     except Exception:
         return failure(502, 'AI 服务暂时不可用，请检查模型配置后重试；文档仍可预览和下载')
+
+
+def validated_answer(result,request,db,actor):
+    """生成之后重查当前身份及文档可见性，避免生成期间撤权或删除仍返回旧资料。"""
+    from ..services.permissions import check_request
+    from ..services.assistant_runtime import checkpoint
+    checkpoint('正在复核可见范围')
+    check_request(db,request,'assistant.use')
+    current,error,_=actor_for(request,db)
+    if error is not None:return error
+    from .assistant_conversations import scope_key
+    if scope_key(current)!=scope_key(actor):return failure(409,'账号权限已变化，请重新提问')
+    ids={source['id'] for source in result.get('sources',[]) if source.get('id') is not None}
+    if ids:
+        token=requestCapability.set('documents.read')
+        try:visible={row['id'] for row in visible_documents(db,effective_actor(db,current))}
+        finally:requestCapability.reset(token)
+        if not ids<=visible:return failure(409,'引用文档已删除或可见范围变化，请重新提问')
+    return success(result)

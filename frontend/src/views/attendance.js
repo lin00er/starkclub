@@ -1,3 +1,4 @@
+import PageFilterReset from '../components/page-filter-reset.js'
 import { h, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/index.js'
@@ -49,7 +50,7 @@ export default {
         table([['成员', item => item.display_name], ['累计签到次数', item => item.attendance_count]], rows) })),
       memberControls.pagination(),
       ] : [
-      route.query.activityId ? h('a', { href: '#/members/attendance' }, '返回全部出勤记录') : null,
+      route.query.activityId ? h(PageFilterReset,{label:'返回全部出勤记录'}) : null,
       controls.controls('搜索成员、部门、活动'),
       h('button', { onClick: () => exportTables('出勤明细', { 签到: controls.filtered.value }) }, '导出筛选后的签到明细'),
       table([['成员', item => item.display_name], ['部门', item => item.department_name || '未分配'], ['活动', item => item.activity_title],

@@ -68,7 +68,7 @@ def embed_texts(settings, texts):
 
 
 def authorized_chunks(db, documents):
-    """权限在读取候选前确定，模板和审批过滤由 visible_documents 再次保障。"""
+    """权限在读取候选前确定，批准模板与正文均可检索；审批和删除状态再次核验。"""
     ids = {row['id'] for row in documents}
     if not ids:
         return []
@@ -78,9 +78,9 @@ def authorized_chunks(db, documents):
     for start in range(0, len(documentIds), 400):
         batch = documentIds[start:start + 400]
         placeholders = ','.join('?' for _ in batch)
-        result.extend(db.execute(f'''SELECT c.id,c.document_id,c.chunk_index,c.content FROM knowledge_chunks c
+        result.extend(db.execute(f'''SELECT c.id,c.document_id,c.chunk_index,c.content,d.is_template FROM knowledge_chunks c
             JOIN documents d ON d.id=c.document_id WHERE c.document_id IN ({placeholders})
-            AND d.deleted_at IS NULL AND d.approval_status='approved' AND d.is_template=0 ORDER BY c.id''', batch).fetchall())
+            AND d.deleted_at IS NULL AND d.approval_status='approved' ORDER BY c.id''', batch).fetchall())
     return result
 
 
@@ -106,14 +106,16 @@ def ensure_vectors(db, rows, settings, force=False):
             vectors[row['id']] = vector
         except (ValueError, TypeError):
             pending.append((row, digest))
+    from .assistant_runtime import checkpoint
     for start in range(0, len(pending), 32):
+        checkpoint('正在建立授权资料向量')
         batch = pending[start:start + 32]
         embedded = embed_texts(settings, [row['content'] for row, _ in batch])
         with db:
             for (row, digest), vector in zip(batch, embedded):
                 # 并发修改或删除后不回填旧片段，外键同时防止写入孤立向量。
                 current = db.execute('''SELECT 1 FROM knowledge_chunks c JOIN documents d ON d.id=c.document_id
-                    WHERE c.id=? AND c.content=? AND d.approval_status='approved' AND d.deleted_at IS NULL AND d.is_template=0''',
+                    WHERE c.id=? AND c.content=? AND d.approval_status='approved' AND d.deleted_at IS NULL''',
                                      (row['id'], row['content'])).fetchone()
                 if current is None:
                     continue
@@ -175,6 +177,9 @@ def rerank_texts(settings, question, candidates):
 
 
 def hybrid_retrieve(db, documents, question, settings):
+    from .assistant_runtime import checkpoint
+    from .knowledge_extraction import retrieval_document
+    checkpoint('正在检索授权资料')
     rows = authorized_chunks(db, documents)
     if not rows:
         return [], {'mode': 'hybrid', 'vectorCandidates': 0, 'bm25Candidates': 0, 'fusedCandidates': 0, 'returned': 0}
@@ -189,16 +194,14 @@ def hybrid_retrieve(db, documents, question, settings):
     vectorRanks = sorted(similarities, key=lambda index: (-similarities[index], rows[index]['id']))[:limit]
     lexicalRanks = lexical_ranks(rows, question, limit)
     fused = fuse_ranks(vectorRanks, lexicalRanks, min(2 * limit, 100))
+    checkpoint('正在重排相关依据')
     ranked = rerank_texts(settings, question, [rows[index]['content'] for index in fused])
     names = {row['id']: row['name'] for row in documents}
     chunks = []
     for position, score in ranked:
         index = fused[position]
         row = rows[index]
-        chunks.append(Document(page_content=row['content'], metadata={
-            'id': row['document_id'], 'name': names[row['document_id']], 'chunk': row['chunk_index'] + 1,
-            'rerankScore': score, 'vectorScore': similarities.get(index),
-            'channels': [name for name, ranks in [('vector', vectorRanks), ('bm25', lexicalRanks)] if index in ranks],
-        }))
+        chunks.append(retrieval_document(row, names[row['document_id']], rerankScore=score, vectorScore=similarities.get(index),
+            channels=[name for name, ranks in [('vector', vectorRanks), ('bm25', lexicalRanks)] if index in ranks]))
     return chunks, {'mode': 'hybrid', 'vectorCandidates': len(vectorRanks), 'bm25Candidates': len(lexicalRanks),
                     'fusedCandidates': len(fused), 'returned': len(chunks)}

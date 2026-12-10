@@ -11,6 +11,7 @@ from ..services.member_invitations import write_transaction
 from .admin import Database, failure, success
 from .membership import admin
 from .work import actor_for
+from ..services.attachments import AttachmentInput, decode_attachment
 from ..services.notifications import notify
 from ..services.document_library import (presetCategories, templateCategories, validate_category,
                                          writable_folder, library_folders, preview_markup)
@@ -43,6 +44,7 @@ def visible_documents(db, actor, documentId=None, category=None, reviewAccess=Fa
              AND (COALESCE(a.department_id,d.department_id) IS NULL OR ? = 'president' OR COALESCE(a.department_id,d.department_id) =
                   (SELECT department_id FROM members WHERE id = ?))
              AND (? IS NULL OR d.id = ?) AND (? IS NULL OR d.category = ?)
+             AND (?=0 OR COALESCE(a.department_id,d.department_id) IS NOT NULL OR (d.access='members' AND d.approval_status='approved'))
              AND d.deleted_at IS NULL AND (d.approval_status = 'approved' OR (? = 1 AND
                  (d.owner_id = ? OR ? = 'president' OR (? = 'department_admin' AND
                    COALESCE(a.department_id,d.department_id) = (SELECT department_id FROM members WHERE id=?)))))
@@ -51,7 +53,7 @@ def visible_documents(db, actor, documentId=None, category=None, reviewAccess=Fa
                  WHERE nv.activity_id=pv.activity_id AND nv.version_number>pv.version_number
                    AND nd.approval_status='approved' AND nd.deleted_at IS NULL))
              ORDER BY d.category, d.id DESC""",
-        (actor["role"], actor["role"], actor["id"], documentId, documentId, category, category,
+        (actor["role"], actor["role"], actor["id"], documentId, documentId, category, category,actor.get('originalRole',actor['role'])=='department_admin',
          reviewAccess, actor['id'], actor['role'], actor['role'], actor['id']),
     )
 
@@ -187,13 +189,17 @@ class FolderInput(BaseModel):
 
 @router.post('/document-folders')
 def create_document_folder(body: FolderInput, request: Request, db: Database):
-    actor, error = admin(request, db, president=True)
-    if error is not None:
-        return error
+    """电脑端上传权限可新建本人目录，父目录继续校验上传范围；不授予文件读取权。"""
     name, category = body.name.strip(), body.category.strip()
     if not validate_category(category) or not name or any(char in name for char in '/\\') or any(ord(char) < 32 for char in name):
         return failure(422, '请填写有效的文件夹名称和类别，其他类别需填写具体名称')
     with write_transaction(db):
+        actor, error = admin(request, db)
+        if error is not None:
+            return error
+        profile = actor.get('permissions')
+        if actor.get('originalRole', actor['role']) != 'president' and profile is not None and not profile.get('documents.upload'):
+            return failure(403, '当前账号未获文档上传及文件夹创建权限')
         if body.parentId is not None and not writable_folder(db, actor, body.parentId, category):
             return failure(403, '父文件夹不存在、类别不符或无权创建子文件夹')
         parentId, depth = body.parentId, 0
@@ -232,6 +238,53 @@ def delete_folder(folderId: int, body: FolderDeletion, request: Request, db: Dat
             return failure(409, '仅可删除空目录，请先移走或处理目录内文件及子目录')
         db.execute('UPDATE document_folders SET deleted_at=CURRENT_TIMESTAMP,update_time=CURRENT_TIMESTAMP WHERE id=?', (folderId,))
     return success()
+
+
+class MemberDocumentSubmission(BaseModel):
+    """成员提交待审资料，不接受部门、模板、活动或可见范围等管理选项。"""
+    model_config = {'extra': 'forbid'}
+    category: str = Field(min_length=1, max_length=80)
+    reviewerId: int = Field(gt=0)
+    attachment: AttachmentInput
+
+
+@router.post('/member-document-submissions')
+def submit_member_document(body: MemberDocumentSubmission, request: Request, db: Database):
+    """有效成员上传本人部门待审资料；审核与发布仍由文档审批接口处理。"""
+    from .office import any_member_actor
+    key, saved = secrets.token_hex(24), False
+    target = storage_path(key)
+    try:
+        with write_transaction(db):
+            actor, error, _ = any_member_actor(request, db)
+            if error is not None:
+                return error
+            department = db.execute('SELECT department_id FROM members WHERE id=? AND active=1', (actor['id'],)).fetchone()
+            departmentId = department['department_id'] if department else None
+            if departmentId is None or not db.execute('SELECT 1 FROM departments WHERE id=? AND archived=0', (departmentId,)).fetchone():
+                return failure(422, '请联系管理员设置有效的所属部门后上传资料')
+            category = body.category.strip()
+            if not validate_category(category):
+                return failure(422, '请填写有效资料分类，其他类别需填写具体名称')
+            try:
+                name, contentType, content = decode_attachment(body.attachment)
+            except ValueError as error:
+                return failure(422, str(error))
+            if len(content) > 3 * 1024 * 1024:
+                return failure(413, '资料不能超过3 MB')
+            validate_reviewer(db, 'documents', body.reviewerId, departmentId, actor['id'])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+            documentId = db.execute("""INSERT INTO documents
+                (owner_id,name,category,access,storage_key,content_type,size,department_id,approval_status,is_template)
+                VALUES (?,?,?,'members',?,?,?,?,'pending',0)""",
+                (actor['id'], name, category, key, contentType, len(content), departmentId)).lastrowid
+            assign_reviewer(db, 'documents', documentId, body.reviewerId, departmentId, actor['id'])
+        saved = True
+        return success({'id': documentId, 'status': 'pending'})
+    finally:
+        if not saved:
+            target.unlink(missing_ok=True)
 
 
 @router.post("/documents")

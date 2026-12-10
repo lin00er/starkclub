@@ -25,6 +25,7 @@ def initialize(connection: sqlite3.Connection) -> None:
                           "reference_no": "TEXT NOT NULL DEFAULT ''"},
     }
     additions["resume_review_sessions"]={"summary":"TEXT NOT NULL DEFAULT ''","summary_through_id":"INTEGER NOT NULL DEFAULT 0"}
+    additions['resume_screenings']={'review_reason':"TEXT NOT NULL DEFAULT ''"}
     additions["document_folders"] = {"deleted_at": "TEXT"}
     additions["plan_ai_reviews"] = {"prompt": "TEXT NOT NULL DEFAULT ''"}
     additions["activities"]["deleted_at"]="TEXT"

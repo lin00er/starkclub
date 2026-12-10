@@ -3,7 +3,10 @@
     "pages/home/index"
   ],
   "window": {
-    "navigationBarTitleText": "StackClub 绀炬爤"
+    "navigationBarTitleText": "StackClub 社栈",
+    "navigationBarBackgroundColor": "#f5f6fb",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f6fb"
   },
   "permission": {
     "scope.userLocation": {

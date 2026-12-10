@@ -24,7 +24,7 @@ catalog=[
  ('plans.review','策划案批注、审核、AI审阅','策划案',False,('plans.read',)),
  ('plans.delete','策划案版本删除','策划案',False,('plans.read',)),
  ('documents.read','文档查看','文档',False,('activities.read','members.read')),
- ('documents.upload','文档上传及位置设置','文档',False,('documents.read',)),
+ ('documents.upload','文档上传、位置设置及文件夹创建','文档',False,('documents.read',)),
  ('documents.review','文档审批','文档',False,('documents.read',)),
  ('documents.delete','文件批量删除','文档',False,('documents.read',)),
  ('inventory.read','共享物资库存查看','物资',True,()),
@@ -78,10 +78,17 @@ def permission_source(db,memberId,departmentId):
 
 def explicit_scope(actor,code,departmentId):
     """返回None表示沿用角色规则，布尔值表示自定义授权的结果。"""
+    if not department_scope_allows(actor,departmentId):return False
     profile=actor.get('permissions')
     if profile is None or actor.get('originalRole')=='president':return None
     scope=profile.get(code)
     return bool(scope and (scope=='all' or departmentId is not None and departmentId==actor.get('department_id')))
+
+
+def department_scope_allows(actor,departmentId,public=False):
+    """真实部长始终以当前所属部门为上限；公开资源须由调用方明确声明。"""
+    if actor.get('originalRole',actor.get('role'))!='department_admin':return True
+    return bool(public and departmentId is None or departmentId is not None and departmentId==actor.get('department_id'))
 
 
 def effective_actor(db,actor):
@@ -90,6 +97,10 @@ def effective_actor(db,actor):
     actor['originalRole']=actor.get('originalRole',actor['role'])
     actor['role']=actor['originalRole']
     actor['department_id']=db.execute('SELECT department_id FROM members WHERE id=?',(actor['id'],)).fetchone()[0]
+    if actor['originalRole']=='department_admin':
+        actor['specialty']=None
+        if permissions is not None:
+            permissions={code:('all' if code=='inventory.read' else 'department') for code in permissions if code in byCode and (not byCode[code][3] or code=='inventory.read')}
     actor['permissions']=permissions
     code=requestCapability.get()
     if actor['role']=='president':return actor
@@ -98,7 +109,7 @@ def effective_actor(db,actor):
         if code in fixedCodes:return actor
         if code and code in permissions:
             # 只在本次已核准的功能内复用原有全社团/本部门查询；原始角色另存，换届等入口永不使用此代入。
-            actor['role']='president' if permissions[code]=='all' else 'department_admin'
+            actor['role']='president' if permissions[code]=='all' and actor['originalRole']!='department_admin' else 'department_admin'
     return actor
 
 
@@ -111,9 +122,11 @@ def resolve_capability(path,method):
     if p.startswith('map-settings'):return 'maps.manage'
     if p.startswith(('map-config','map-geocodes','amap-proxy')):return 'checkins.manage'
     if p=='my-todos' or p.startswith(('admin-sessions','workspace-sessions','planning-sessions','member-sessions','member-password-sessions','wechat-subscription','preview-assets','notifications')):return None
+    if p=='document-folders' and method=='POST':return 'documents.upload'
     if p.startswith('document-folders') and not get:return 'folders.manage'
     if p.startswith('document-folders') or p=='document-categories':return 'documents.read'
     if p=='document-submissions':return 'documents.read'
+    if p=='member-document-submissions':return 'documents.upload'
     if p=='document-deletion-batches' or (p.startswith('documents/') and method=='DELETE'):return 'documents.delete'
     if re.fullmatch(r'documents/\d+/decision',p):return 'documents.review'
     if p=='documents':return 'documents.read' if get else 'documents.upload'

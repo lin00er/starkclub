@@ -1,3 +1,4 @@
+import PageFilterReset from '../components/page-filter-reset.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { submissionFeedback } from '../components/submission-feedback.js'
 import { previewButton } from '../components/file-preview.js'
@@ -170,7 +171,7 @@ export default {
     function activityList() {
       if (activityId.value == null) return h('section', [h('h2', '活动详情'),  activityControls.controls('搜索活动名称、地点或内容'),
         h('div', { class: 'activity-card-grid' }, activityControls.rows.value.map(item => h('button', { type: 'button', class: ['activity-summary-card','activity-'+activityPhase(item,now.value)], key: item.id,
-          onClick: () => router.push({ name: 'activity-details', query: { id: item.id } }) }, [
+          onClick: () => { activityId.value = item.id } }, [
           h('div',{class:'activity-card-status'},[h('span',{class:'activity-phase'},phaseLabels[activityPhase(item,now.value)]),h('span', { class: 'status-chip' }, statuses[item.status])]), h('h3', item.title),
           h('p', localTime(item.start_at)), h('p', item.location),
           h('small', (departments.value.find(department => department.id === item.department_id)?.name || '全社团 / 已归档部门') + ' · 预估 ' + item.expected_attendees + ' 人'),
@@ -189,9 +190,6 @@ export default {
             h('section',{class:'functional-panel'},[h('h3','规模与经费'),h('strong',{class:'activity-stat'},item.expected_attendees+' 人'),h('p','预期参加人数'),h('strong',{class:'activity-stat'},'¥'+(item.budget_cents/100).toFixed(2)),h('p','预期预算')]),
           ]),
           h('div',{class:'document-actions'},[
-          can('plans.read')?h('a', { href: '#/activities/plan-review?activityId=' + item.id }, '查看策划案'):null,
-          item.end_at > now.value && can('plans.upload')?h('a',{href:'#/activities/plans/upload?activityId='+item.id},'上传策划案'):null,
-          item.end_at > now.value && can('plans.review')?h('a', { href: '#/activities/plan-review?activityId=' + item.id }, '策划案批注与审核'):null,
           ]),
           item.emergency_document_id ? previewButton('活动应急方案', '/api/documents/' + item.emergency_document_id + '/preview', '/api/documents/' + item.emergency_document_id + '/content') : null,
           item.end_at > now.value ? button('查看分工与任务进度', () => { activityId.value = item.id }) : null,
@@ -201,9 +199,6 @@ export default {
             notice.value = approved ? '活动已批准，请到签到管理设置时间地点并生成签到码' : '活动已退回'
             await refresh()
           })) : null,
-          item.status === 'approved' && (president || item.organizer_id === props.account.id || item.department_id != null)
-            ? h('a', { href: '#/members/attendance?activityId=' + item.id }, '在成员管理中查看出勤') : null,
-          item.end_at > now.value && item.status === 'approved' ? h('a', { href: '#/activities/check-ins?activityId=' + item.id, class: 'action-link' }, '前往签到管理') : null,
           ['president','department_admin'].includes(props.account.role)?button('删除活动',async()=>{
             const title=window.prompt('请输入活动名称「'+item.title+'」确认删除。关联历史记录将保留。')
             if(title===null)return
@@ -212,7 +207,7 @@ export default {
             if(reason===null)return
             if(!window.confirm('再次确认删除活动「'+item.title+'」？签到码会立即失效，活动不再展示。'))return
             await api('/activities/'+item.id+'/deletion','POST',{title,confirmed:true,reason})
-            activityId.value=null;await router.replace({name:'activity-details'});await refresh();notice.value='活动已删除，历史任务、文档和签到记录保留'
+            activityId.value=null;if(route.query.id)await router.replace({name:route.name});await refresh();notice.value='活动已删除，历史任务、文档和签到记录保留'
           }):null,
         ])),
       ])
@@ -300,9 +295,8 @@ export default {
       const openTask = item => { selectedTaskId.value = item.id; taskDetailOpened.value = true }
       return h('section', { class: 'task-progress-panel', 'aria-label': '任务完成情况' }, [
         h('div', { class: 'task-progress-actions' }, [
-          can('tasks.assign') ? h('a', { href: '#/tasks/assign' }, '前往任务分配') : null,
           button('导出筛选后的任务台账', () => exportTables('任务台账', { 任务: taskControls.filtered.value })),
-          route.query.id ? h('a', { href: '#/tasks' }, '返回全部任务') : null,
+          route.query.id ? h(PageFilterReset,{label:'返回全部任务'}) : null,
         ]),
         h('dl', { class: 'metrics' }, [['任务总数', taskControls.filtered.value.length],
           ['已完成', taskControls.filtered.value.filter(item => item.status === 'done').length],
@@ -381,7 +375,7 @@ export default {
             task.status!=='done'&&can('tasks.review')?button('发送任务提醒',async()=>{const result=await api('/tasks/'+task.id+'/reminders','POST');notice.value=result.message}):null,
           ]):null,
         ]))),
-        item.status === 'approved' ? h('a', { href: '#/tasks/assign?activityId=' + item.id }, '前往分配此活动任务') : h('p', '活动批准后可派发任务。'),
+        item.status !== 'approved' ? h('p', '活动批准后可派发任务。') : null,
       ])
     }
 
@@ -390,9 +384,8 @@ export default {
 
       busy.value ? h('p', { role: 'status' }, '正在处理，请稍候…') : null,
       notice.value ? h('p', { role: 'status' }, notice.value) : null,
-      props.mode === 'activities' ? [h('h2', '活动日程'), h(Calendar, { activities: activities.value, onOpen: id => router.push({ name: 'activity-details', query: { id } }) }),
-        h('a', { href: '#/activities/details' }, '按卡片查看和筛选全部活动'),
-        route.query.id ? h('a', { href: '#/activities/details?id=' + route.query.id }, '查看指定活动详情') : null,
+      props.mode === 'activities' ? [h('h2', '活动日程'), h(Calendar, { activities: activities.value, onOpen: id => { activityId.value = id } }),
+        h(ElDialog,{modelValue:activityId.value!=null,'onUpdate:modelValue':value=>{if(!value)activityId.value=null},title:'活动详情',width:'min(1000px,94vw)'},{default:()=>activityId.value!=null?activityList():null}),
       ] : null,
       props.mode === 'activity-details' ? [
         activityId.value != null ? button('返回全部活动', async () => {
@@ -418,7 +411,7 @@ export default {
         ] : null,
       ] : null,
       props.mode === 'tasks' ? taskList() : null,
-      props.mode === 'task-assign' ? [h('div', { class: 'section-heading' }, [h('div', [h('h2', '任务分配'), null,]), h('a', { href: '#/tasks', class: 'action-link' }, '查看任务完成情况 →')]),
+      props.mode === 'task-assign' ? [h('div', { class: 'section-heading' }, [h('div', [h('h2', '任务分配'), null,])]),
         h('div', { class: 'task-assignment-layout compact-details' }, [presetLibrary(), h('section', { class: 'task-assignment-editor' }, [taskForm()])])] : null,
     ])
   },

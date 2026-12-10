@@ -20,11 +20,11 @@ export function useListControls(source, describe, filters = []) {
     selected.value = Object.fromEntries(filters.map(filter => [filter.key, '']))
     page.value = 1
   }
-  function controls(placeholder = '搜索') {
+  function controls(placeholder = '搜索', {searchable = true} = {}) {
     return h('div', { class: 'list-controls' }, [
-      h('label', ['搜索', h('input', {
+      searchable ? h('label', ['搜索', h('input', {
         type: 'search', placeholder, value: query.value, onInput: event => { query.value = event.target.value; page.value = 1 },
-      })]),
+      })]) : null,
       ...filters.map(filter => h('label', { key: filter.key }, [filter.label, h('select', {
         value: selected.value[filter.key], onChange: event => { selected.value[filter.key] = event.target.value; page.value = 1 },
       }, [h('option', { value: '' }, '全部'), ...filter.options().map(([value, label]) => h('option', { value, key: value }, label))])])),

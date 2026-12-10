@@ -14,6 +14,8 @@ def can_review(db, actor):
 
 
 def expense_allowed(db, actor, row, reviewing=False):
+    from .permissions import department_scope_allows
+    if not department_scope_allows(actor,row['department_id']):return False
     from .approval_reviewers import selected_reviewer_allowed
     if reviewing and not selected_reviewer_allowed(actor, row):return False
     if not reviewing and row['member_id'] == actor['id']:

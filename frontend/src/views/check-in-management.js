@@ -123,7 +123,6 @@ export default {
         h('p', '已签到 ' + current.value.attendance_count + ' 人'),
         h('button', { type: 'button', disabled: !canGenerateCode.value, onClick: () => { if (canGenerateCode.value) return run(generateCode) } }, '生成 / 更新签到码'),
         qr.value ? [h('img', { src: qr.value, alt: '此活动签到二维码', width: 240, height: 240 }), h('a', { href: qr.value, download: '签到-' + selected.value + '.png' }, '下载签到码')] : null,
-        h('a', { href: '#/members/attendance?activityId=' + selected.value }, '查看签到明细'),
       ]) : null,
       !draft.value && error.value ? h('p', { role: 'alert' }, error.value) : null,
     ])

@@ -35,7 +35,7 @@ def permission_members(request:Request,db:Database):
         LEFT JOIN permission_profiles p ON p.id=m.id WHERE m.active=1 ORDER BY d.id,m.id""")
     return success({'catalog':[{'code':code,'label':label,'group':group,'globalOnly':globalOnly,'dependencies':dependencies} for code,label,group,globalOnly,dependencies in catalog],
         'members':[dict(row)|{'grants':json.loads(row['grants_json']) if row['grants_json'] else [],'grants_json':None,'permission_source':permission_source(db,row['id'],row['department_id'])} for row in rows],
-        'locked':['社长身份及换届、权限分配','目录创建/删除、微信和地图密钥配置仅社长','活动删除仅真实社长/所属部门部长']})
+        'locked':['社长身份及换届、权限分配','目录删除、微信和地图密钥配置仅社长','活动删除仅真实社长/所属部门部长']})
 
 
 @router.put('/permissions/{memberId}')

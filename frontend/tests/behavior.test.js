@@ -139,10 +139,12 @@ test('分页和筛选一致，缩小数据范围后不会落在空页', async ()
 function miniProgram(failPath) {
   let definition
   const requests = []
+  const scrolls = []
   const context = vm.createContext({
     require: () => ({ apiBaseUrl: 'http://localhost' }),
     Page: page => { definition = page },
     wx: {
+      pageScrollTo(options) { scrolls.push(options) },
       request(options) {
         const path = options.url.replace('http://localhost/api', '')
         requests.push(path)
@@ -151,19 +153,26 @@ function miniProgram(failPath) {
         } else if (path === failPath) {
           options.success({ statusCode: 503, data: { code: 503, msg: '模块暂不可用' } })
         } else {
-          const data = path === '/tasks' ? [{ id: 8, title: '任务', status: 'doing', deadline: 2000000000 }] : []
+          const data = path === '/tasks' ? [{ id: 8, title: '任务', status: 'doing', deadline: 2000000000 }]
+            : path === '/inventory' ? [{ id: 1, name: '相机', location: '仓库', available: 10 }, { id: 2, name: '支架', location: '仓库', available: 10 }] : []
           options.success({ statusCode: 200, data: { code: 0, data } })
         }
       },
     },
   })
   vm.runInContext(readFileSync(new URL('../../miniprogram/pages/home/index.js', import.meta.url), 'utf8'), context)
-  const page = { ...definition, data: structuredClone(definition.data), setData(values) { Object.assign(this.data, values) } }
+  const page = { ...definition, data: structuredClone(definition.data), setData(values, callback) {
+    for (const [key, value] of Object.entries(values)) {
+      if (key.includes('.')) { const [root, field] = key.split('.'); this.data[root][field] = value }
+      else this.data[key] = value
+    }
+    callback?.()
+  } }
   page.run = function (action) {
     this.lastAction = definition.run.call(this, action)
     return this.lastAction
   }
-  return { page, requests, context }
+  return { page, requests, context, scrolls }
 }
 
 test('小程序某模块失败仍显示任务，并且只重试失败模块', async () => {
@@ -469,4 +478,158 @@ test('小程序批量借用只提交勾选物资及各自数量，共用凭据�
   context.wx.request=options=>options.success({statusCode:422,data:{code:422,msg:'整批未提交'}})
   page.borrowBatch({detail:{value:{resources:['1'],'qty-1':'2',purpose:'借用',returnDate:'2099-12-01',reviewerId:'1'}}});await page.lastAction
   assert.equal(page.attachments['loan-batch'].name,'保留凭据.txt');assert.match(page.data.error,/整批未提交/)
+})
+
+test('小程序只加载成员入口，申请待办显示退回依据，审批提示电脑端', async () => {
+  const { page, context, requests } = miniProgram()
+  page.loadClub(); await page.lastAction
+  assert.deepEqual(requests, ['/clubs/current'])
+  const original = context.wx.request
+  context.wx.request = options => {
+    if (options.url.endsWith('/my-todos')) options.success({ statusCode: 200, data: { code: 0, data: {
+      documents: [{ id: 1, title: '会议记录.txt', status: 'rejected', review_note: '缺少参会人员' }],
+      pendingReviews: [{ id: 7, title: '部门申请' }],
+    } } })
+    else original(options)
+  }
+  page.passwordLogin({ detail: { value: {} } }); await page.lastAction
+  assert.equal(requests.some(path => /recruitment|polls/.test(path)), false)
+  assert.equal(page.data.applicationRecords[0].review_note, '缺少参会人员')
+  assert.equal(page.data.applicationRecords[0].statusLabel, '已退回')
+  assert.equal(page.data.pendingReviewCount, 1)
+  let modal
+  context.wx.showModal = options => { modal = options }
+  page.computerOnly()
+  assert.match(modal.title, /电脑端/)
+  assert.equal(page.reviewExpense, undefined)
+  const markup = readFileSync(new URL('../../miniprogram/pages/home/index.wxml', import.meta.url), 'utf8')
+  assert.doesNotMatch(markup, /bindsubmit="(?:apply|lookup|reviewExpense)"|社团招新|匿名投票/)
+  assert.match(markup, /hidden="\{\{section !== 'applications'\}\}"/)
+})
+
+test('小程序筛选仅展示可用库存，切换分区保留附件，超库存禁止提交', async () => {
+  const { page, context } = miniProgram()
+  const original = context.wx.request
+  context.wx.request = options => options.url.endsWith('/inventory')
+    ? options.success({ statusCode: 200, data: { code: 0, data: [{ id: 1, name: '相机', available: 2, location: 'A' }, { id: 2, name: '支架', available: 3, location: 'B' }, { id: 3, name: '无库存', available: 0 }] } })
+    : original(options)
+  page.passwordLogin({ detail: { value: {} } }); await page.lastAction
+  assert.equal(page.data.inventory.length, 2)
+  page.attachments = { 'loan-batch': { name: '凭据.txt', base64: 'b2s=' } }
+  page.inventoryInput({ detail: { value: '相机' } })
+  assert.equal(page.data.inventory.filter(item => item.borrowVisible).length, 1)
+  assert.equal(page.data.inventory.length, 2)
+  page.changeLocation({ currentTarget: { dataset: { kind: 'disposal' } }, detail: { value: '2' } })
+  assert.equal(page.data.inventory.find(item => item.id === 2).disposalVisible, true)
+  assert.equal(page.data.inventory.find(item => item.id === 2).borrowVisible, false)
+  page.switchSection({ currentTarget: { dataset: { key: 'attendance' } } })
+  assert.equal(page.attachments['loan-batch'].name, '凭据.txt')
+  page.borrowBatch({ detail: { value: { reviewerId: '1', resources: ['1'], 'qty-1': '3', returnDate: '2099-12-01', purpose: '测试' } } }); await page.lastAction
+  assert.match(page.data.error, /超过可用量/)
+  assert.equal(page.attachments['loan-batch'].name, '凭据.txt')
+})
+
+test('小程序归还凭证必填，归还与资料失败保留附件，成功进入待审', async () => {
+  const { page, context } = miniProgram()
+  page.passwordLogin({ detail: { value: {} } }); await page.lastAction
+  page.returnLoan({ currentTarget: { dataset: { id: '8' } }, detail: { value: { reviewerId: '1', note: '完好归还' } } }); await page.lastAction
+  assert.match(page.data.error, /上传归还凭证/)
+  const proof = { name: '凭证.txt', base64: 'b2s=' }
+  page.attachments = { return8: proof, document: proof }
+  const sent = []
+  context.wx.request = options => { sent.push(options); options.success({ statusCode: 403, data: { code: 403, msg: '审核人已撤权' } }) }
+  page.uploadDocument({ detail: { value: { reviewerId: '1', category: '会议记录', departmentId: 999 } } }); await page.lastAction
+  assert.equal(page.attachments.document.name, proof.name)
+  assert.equal(sent[0].data.departmentId, undefined)
+  context.wx.request = options => { sent.push(options); options.success({ statusCode: 200, data: { code: 0, data: { id: 10 } } }) }
+  page.refresh = async () => {}
+  page.returnLoan({ currentTarget: { dataset: { id: '8' } }, detail: { value: { reviewerId: '1', note: '完好归还' } } }); await page.lastAction
+  assert.match(sent.at(-1).url, /loan-return-submissions$/)
+  assert.deepEqual(Array.from(sent.at(-1).data.loanIds), [8])
+  assert.equal(sent.at(-1).data.attachments[0].name, proof.name)
+  assert.equal(page.attachments.return8, undefined)
+  page.uploadDocument({ detail: { value: { reviewerId: '1', category: '会议记录' } } }); await page.lastAction
+  assert.match(sent.at(-1).url, /member-document-submissions$/)
+  assert.equal(page.attachments.document, undefined)
+  assert.match(page.data.notice, /提交待审/)
+})
+
+test('小程序申请大厅按需展开，切换及返回保留审核人日期、物资选择和附件', () => {
+  const { page, scrolls } = miniProgram()
+  page.data.loanReviewers = [{ id: 7, display_name: '部长' }]
+  page.attachments = { 'loan-batch': { name: '活动说明.txt', base64: 'b2s=' } }
+  page.openApplication({ currentTarget: { dataset: { key: 'borrow' } } })
+  assert.equal(page.data.applicationOpen, true)
+  page.selectReviewer({ currentTarget: { dataset: { key: 'borrow', source: 'loanReviewers' } }, detail: { value: '0' } })
+  page.selectDate({ currentTarget: { dataset: { key: 'borrow' } }, detail: { value: '2099-12-01' } })
+  page.selectLoanResources({ detail: { value: ['1', '2'] } })
+  page.closeApplication()
+  assert.equal(page.data.applicationOpen, false)
+  page.openApplication({ currentTarget: { dataset: { key: 'expense' } } })
+  page.openApplication({ currentTarget: { dataset: { key: 'borrow' } } })
+  assert.equal(page.data.reviewerSelections.borrow.id, 7)
+  assert.equal(page.data.dateValues.borrow, '2099-12-01')
+  assert.equal(page.data.selectedLoanCount, 2)
+  assert.equal(page.attachments['loan-batch'].name, '活动说明.txt')
+  page.toggleTask({ currentTarget: { dataset: { id: 8 } } }); page.toggleTask({ currentTarget: { dataset: { id: 8 } } })
+  assert.equal(page.data.expandedTasks[8], false)
+  page.onPageScroll({ scrollTop: 480 })
+  page.switchSection({ currentTarget: { dataset: { key: 'mine' } } })
+  page.onPageScroll({ scrollTop: 120 })
+  page.switchSection({ currentTarget: { dataset: { key: 'applications' } } })
+  assert.equal(scrolls.at(-1).scrollTop, 480)
+  const markup = readFileSync(new URL('../../miniprogram/pages/home/index.wxml', import.meta.url), 'utf8')
+  assert.match(markup, /hidden="\{\{!applicationOpen\}\}"/)
+  assert.match(markup, /hidden="\{\{!expandedTasks\[item.id\]\}\}"/)
+  assert.match(markup, /mode="date"/)
+})
+
+test('小程序刷新清理失效审核人，任务统计不把待验收当作待处理，通知展开目标卡片', () => {
+  const { page, scrolls } = miniProgram()
+  page.setData({ tasks: [{ id: 1, status: 'done' }, { id: 2, status: 'review' }, { id: 3, status: 'doing' }],
+    applicationRecords: [{ status: 'pending' }, { status: 'approved' }], notifications: [{ read_at: null }, { read_at: '2026-12-09' }],
+    loanReviewers: [{ id: 9, display_name: '新审核人' }], reviewerSelections: { borrow: { id: 7, name: '已撤权' } } })
+  page.updateOverview()
+  assert.equal(page.data.taskOpenCount, 1)
+  assert.equal(page.data.pendingApplicationCount, 1)
+  assert.equal(page.data.unreadCount, 1)
+  assert.equal(page.data.reviewerSelections.borrow, undefined)
+  page.openNotification({ currentTarget: { dataset: { type: 'tasks', id: 1 } } })
+  assert.equal(page.data.taskFilter, 'all')
+  assert.equal(page.data.expandedTasks[1], true)
+  assert.equal(scrolls.at(-1).selector, '#task-1')
+  page.openNotification({ currentTarget: { dataset: { type: 'reimbursements', id: 8 } } })
+  assert.equal(page.data.section, 'applications')
+  assert.equal(page.data.applicationOpen, true)
+  assert.equal(page.data.historyPanels.expense, true)
+  assert.equal(scrolls.at(-1).selector, '#expense-8')
+})
+
+test('小程序日期和审核人选择器值进入真实提交表单，重新登录清理旧界面草稿', async () => {
+  const { page, context } = miniProgram()
+  page.passwordLogin({ detail: { value: {} } }); await page.lastAction
+  page.data.documentReviewers = [{ id: 7, display_name: '资料审核人' }]
+  page.selectReviewer({ currentTarget: { dataset: { key: 'document', source: 'documentReviewers' } }, detail: { value: '0' } })
+  page.selectDate({ currentTarget: { dataset: { key: 'borrow' } }, detail: { value: '2099-12-10' } })
+  page.attachments = { document: { name: '会议记录.txt', base64: 'b2s=' } }
+  page.data.attachments.document = '会议记录.txt'
+  let payload
+  const original = context.wx.request
+  context.wx.request = options => { if (options.url.endsWith('/member-document-submissions')) payload = options.data; original(options) }
+  const refresh = page.refresh
+  page.refresh = async () => {}
+  page.uploadDocument({ detail: { value: { reviewerId: String(page.data.reviewerSelections.document.id), category: '会议记录' } } }); await page.lastAction
+  assert.equal(payload.reviewerId, 7)
+  assert.equal(page.data.attachments.document, '')
+  page.attachments = { return8: { name: '旧凭据.txt', base64: 'b2s=' } }
+  page.data.expandedTasks = { 8: true }
+  page.refresh = refresh
+  page.passwordLogin({ detail: { value: {} } }); await page.lastAction
+  assert.equal(Object.keys(page.attachments).length, 0)
+  assert.equal(Object.keys(page.data.dateValues).length, 0)
+  assert.equal(Object.keys(page.data.reviewerSelections).length, 0)
+  assert.equal(Object.keys(page.data.expandedTasks).length, 0)
+  const markup = readFileSync(new URL('../../miniprogram/pages/home/index.wxml', import.meta.url), 'utf8')
+  assert.match(markup, /name="reviewerId" value="\{\{selection.id\}\}"/)
+  assert.match(markup, /input hidden name="\{\{name\}\}" value="\{\{value\}\}"/)
 })

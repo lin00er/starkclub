@@ -1,3 +1,4 @@
+import PageFilterReset from '../components/page-filter-reset.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { submissionFeedback } from '../components/submission-feedback.js'
 import {hasFeature} from '../components/feature-access.js'
@@ -118,7 +119,7 @@ export default {
       if ((reviewing || paying) && !permission.value.canReview) return [h('p', '你尚未获得报销审核权限，请由社长在“权限分配”页面授予报销审核权限。')]
       const detail = entries.value.find(item => item.id === selectedExpense.value)
       return [
-        route.query.id ? h('a', { href: '#/reimbursements/' + (reviewing ? 'review' : paying ? 'payment' : 'history') }, '返回全部报销单') : null,
+        route.query.id ? h(PageFilterReset,{label:'返回全部报销单'}) : null,
         controls.controls('搜索事由、单号、申请人、部门、驳回理由'),
         h('div', { class: 'expense-list-actions' }, [h('span', '共 ' + controls.filtered.value.length + ' 单'), h('button', { onClick: () => exportTables('报销记录', { 报销: controls.filtered.value.map(({ files, ...item }) => item) }) }, '导出筛选结果')]),
         !controls.rows.value.length ? h('p', { class: 'empty' }, '暂无符合条件的报销单') : null,

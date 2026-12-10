@@ -34,7 +34,8 @@ class LoanReview(BaseModel):
 
 
 def visible(db, actor, web, loan):
-    return loan['member_id'] == actor['id'] or (web and loan_manage_allowed(db, actor, loan))
+    from ..services.permissions import department_scope_allows
+    return department_scope_allows(actor,loan['department_id']) and (loan['member_id'] == actor['id'] or (web and loan_manage_allowed(db, actor, loan)))
 
 
 @router.post('/loan-return-submissions')
@@ -54,7 +55,8 @@ def submit_return(body: ReturnSubmission, request: Request, db: Database):
         if error is not None:
             return error
         rows = [db.execute('SELECT * FROM loans WHERE id=?', (itemId,)).fetchone() for itemId in ids]
-        if any(row is None or row['member_id'] != actor['id'] for row in rows):
+        from ..services.permissions import department_scope_allows
+        if any(row is None or row['member_id'] != actor['id'] or not department_scope_allows(actor,row['department_id']) for row in rows):
             return failure(403, '仅可申请归还本人借用的物资，整批未提交')
         if len({row['department_id'] for row in rows}) != 1:
             return failure(422, '同一批凭证仅用于同一部门，请按部门分别提交')

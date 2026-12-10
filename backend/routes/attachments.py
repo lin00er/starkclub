@@ -75,6 +75,8 @@ def download_attachment(attachmentId: int, request: Request, db: Database, previ
         allowed = expense_allowed(db, actor, {'member_id': row['member_id'], 'department_id': row['reimbursement_department']})
     if not allowed:
         return failure(404, "附件不存在或无权访问")
+    from ..services.permissions import department_scope_allows
+    if row['task_id'] and not department_scope_allows(actor,row['task_department']):return failure(404,'附件不存在或无权访问')
     if preview:
         from ..services.file_preview import preview_response
         return preview_response(row['name'], row['content_type'], row['content'])

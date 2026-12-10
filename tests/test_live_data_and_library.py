@@ -1,4 +1,4 @@
-"""实时业务问答、目录最高权限、批量删除和统一聊天模型的回归。"""
+"""实时业务问答、目录上传权限、批量删除和统一聊天模型的回归。"""
 import unittest
 import base64
 from contextlib import closing
@@ -42,9 +42,10 @@ class LiveDataAndLibraryTests(unittest.TestCase):
         result=self.ask(self.mobile[0],'我有多少未完成任务')
         self.assertIn('共0条',result['answer'])
 
-    def test_directory_create_is_president_only_and_pending_folders_are_visible(self):
+    def test_directory_create_uses_upload_permission_and_pending_folders_are_visible(self):
         body={'name':'审批目录','category':'会议记录'}
-        self.ok(self.managers[0].post('/api/document-folders',json=body),403)
+        ownFolder=self.ok(self.managers[0].post('/api/document-folders',json=body))['id']
+        self.assertNotIn(ownFolder,[item['id'] for item in self.ok(self.managers[1].get('/api/document-folders'))])
         self.ok(self.mobile[0].post('/api/document-folders',json=body),401)
         folder=self.ok(self.owner.post('/api/document-folders',json=body))['id']
         doc=self.ok(self.managers[0].post('/api/documents',params={'name':'待审记录.txt','category':'会议记录','access':'members','folderId':folder},content='待审批文件'.encode()))['id']

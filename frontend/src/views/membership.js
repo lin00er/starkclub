@@ -1,3 +1,4 @@
+import PageFilterReset from '../components/page-filter-reset.js'
 import { previewButton } from '../components/file-preview.js'
 import { h, ref, watch } from 'vue'
 import { api } from '../api/index.js'
@@ -210,8 +211,8 @@ export default {
       const candidate = hiringCandidate.value
       const pending = applications.value.filter(item=>['applied','interviewed'].includes(item.status)&&item.qualified_department_ids?.length).length
       return h('div',{class:'compact-dashboard hiring-workspace'},[
-        route.query.id ? h('a',{href:'#/' + route.meta.page.path},'返回全部记录') : null,
-        h('div',{class:'hiring-summary'},[h('strong','待录用 '+pending+' 人'),h('span','待人工审查 '+applications.value.filter(item=>['applied','interviewed'].includes(item.status)&&!item.qualified_department_ids?.length).length+' 人'),h('span','已录取 '+applications.value.filter(item=>item.status==='accepted').length+' 人'),h('span','未录取 '+applications.value.filter(item=>item.status==='rejected').length+' 人'),h('a',{href:'#/recruitment/review'},'简历审查 →')]),
+        route.query.id ? h(PageFilterReset,{label:'返回全部记录'}) : null,
+        h('div',{class:'hiring-summary'},[h('strong','待录用 '+pending+' 人'),h('span','待人工审查 '+applications.value.filter(item=>['applied','interviewed'].includes(item.status)&&!item.qualified_department_ids?.length).length+' 人'),h('span','已录取 '+applications.value.filter(item=>item.status==='accepted').length+' 人'),h('span','未录取 '+applications.value.filter(item=>item.status==='rejected').length+' 人')]),
         applicationControls.controls('搜索姓名、联系方式或自我介绍'),
         h('div',{class:'compact-details compact-table-panel hiring-records',tabindex:0,'aria-label':'人员录用列表'},[
           h('table',[
@@ -261,7 +262,7 @@ export default {
         }
       }
       return h('div', { class: 'compact-dashboard recruitment-list-workspace' }, [
-        route.query.id ? h('a', { href: '#/' + route.meta.page.path }, '返回全部记录') : null,
+        route.query.id ? h(PageFilterReset,{label:'返回全部记录'}) : null,
         h('div', { class: 'recruitment-list-heading' }, [
           h('strong', (enrolling ? '待入册 ' : '报名记录 ') + applicationControls.filtered.value.length + ' 人'),
           collection ? h('div', { class: 'document-actions' }, [

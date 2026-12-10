@@ -14,6 +14,7 @@ from .admin import Database, failure, success
 from .member_auth import member_session
 from .membership import admin, department_allowed
 from ..services.approval_reviewers import assign_reviewer, validate_reviewer, selected_reviewer_allowed
+from ..services.permissions import department_scope_allows
 
 router = APIRouter(prefix="/api")
 
@@ -116,7 +117,7 @@ def visible_activities(db, actor, web):
                OR (status = 'approved' AND (department_id IS NULL OR department_id =
                    (SELECT department_id FROM members WHERE id = ?)))) ORDER BY start_at""",
         (web, actor["role"], web, actor["id"], actor["id"]),
-    )]
+    ) if department_scope_allows(actor,row['department_id'],public=True)]
 
 
 def validate_activity(db, actor, body):
@@ -292,13 +293,13 @@ def attendance(activityId: int, request: Request, db: Database):
     if error is not None:
         return error
     activity = db.execute("SELECT organizer_id, department_id FROM activities WHERE id = ?", (activityId,)).fetchone()
-    if not activity or (actor["role"] != "president" and actor["id"] != activity["organizer_id"]
+    if not activity or not department_scope_allows(actor,activity['department_id'],public=True) or (actor["role"] != "president" and actor["id"] != activity["organizer_id"]
                         and not department_allowed(db, actor, activity["department_id"])):
         return failure(403, "无权查看签到记录")
     return success([dict(row) for row in db.execute(
-        """SELECT a.id, a.member_id, m.display_name, a.create_time FROM attendance a
+        """SELECT a.id, a.member_id, m.display_name, m.department_id, a.create_time FROM attendance a
            JOIN members m ON m.id = a.member_id WHERE a.activity_id = ? ORDER BY a.id""", (activityId,)
-    )])
+    ) if department_scope_allows(actor,row['department_id'])])
 
 
 @router.get("/tasks")
@@ -319,7 +320,7 @@ def list_tasks(request: Request, db: Database):
                  (SELECT department_id FROM members WHERE id = ?)))
            ORDER BY t.deadline, t.id""",
         (now, now, now + 86400, actor["id"], web, actor["role"], actor["id"], actor["id"]),
-    )])
+    ) if department_scope_allows(actor,row['department_id'])])
 
 
 @router.post("/tasks")
@@ -400,6 +401,7 @@ def change_task(taskId: int, body: TaskChange, request: Request, db: Database):
         task = db.execute("SELECT * FROM tasks WHERE id = ?", (taskId,)).fetchone()
         if not task:
             return failure(404, "任务不存在")
+        if not department_scope_allows(actor,task['department_id']):return failure(403,'无权处理其他部门任务')
         status = task["status"]
         assignee = task["assignee_id"] == actor["id"]
         reviewer = web and (task["creator_id"] == actor["id"] or actor["role"] == "president" or
@@ -440,12 +442,18 @@ def notifications(request: Request, db: Database, unreadOnly: bool = False):
         return error
     refresh_task_reminders(db, actor, web)
     refresh_activity_reminders(db)
+    def visible_notice(row):
+        if actor.get('originalRole',actor['role'])!='department_admin':return True
+        table={'tasks':'tasks','activities':'activities','loans':'loans','reimbursements':'reimbursements'}.get(row['target_type'])
+        if not table or not row['target_id']:return True
+        item=db.execute('SELECT department_id FROM '+table+' WHERE id=?',(row['target_id'],)).fetchone()
+        return bool(item and department_scope_allows(actor,item['department_id'],public=table=='activities'))
     return success([dict(row) for row in db.execute(
         """SELECT n.id, n.message, n.read_at, n.create_time, c.target_type, c.target_id
            FROM notifications n LEFT JOIN notification_context c ON c.id = n.id
            WHERE n.member_id = ? AND (? = 0 OR n.read_at IS NULL) ORDER BY n.id DESC""",
         (actor["id"], int(unreadOnly)),
-    )])
+    ) if visible_notice(row)])
 
 
 class NotificationReadBatch(BaseModel):

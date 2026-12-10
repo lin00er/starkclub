@@ -6,6 +6,7 @@ import{useListControls}from'../components/list-controls.js'
 import{useBulkSelection}from'../components/bulk-selection.js'
 import{statusBadge}from'../components/status-badge.js'
 import{submissionFeedback}from'../components/submission-feedback.js'
+import{useInventoryChoices}from'../components/inventory-choices.js'
 
 const labels={pending:'待审批',approved:'已批准废弃',rejected:'已退回'}
 export default{
@@ -13,6 +14,7 @@ export default{
   setup(props){
     const stock=ref([]),records=ref([]),busy=ref(false),error=ref(''),notice=ref(''),departments=ref([])
     const selection=useBulkSelection()
+    const resource=ref(''),choices=useInventoryChoices(()=>stock.value,{searchable:false})
     const controls=useListControls(()=>records.value,item=>[item.resource_name,item.display_name,item.department_name,item.reason].join(' '),[
       {key:'status',label:'状态',value:item=>item.status,options:()=>Object.entries(labels)}
     ])
@@ -36,9 +38,11 @@ export default{
         !props.reviewing ? h('section',{class:'disposal-editor','aria-label':'废弃申请详情'},[
 h('form',{onSubmit:event=>{event.preventDefault();const element=event.currentTarget,values=new FormData(element);run(async()=>{
         await api('/inventory-disposal-requests','POST',{reviewerId:Number(values.get('reviewerId'))||null,resourceId:Number(values.get('resourceId')),quantity:Number(values.get('quantity')),reason:values.get('reason')})
-        element.reset();await refresh();notice.value='废弃申请已提交，待审批通过后扣减库存'
+        resource.value='';element.reset();await refresh();notice.value='废弃申请已提交，待审批通过后扣减库存'
       })}},[
-        h('label',['申请物资',h('select',{name:'resourceId',required:true},[h('option',{value:''},'请选择'),...stock.value.map(item=>h('option',{value:item.id},item.name+' · 可用 '+item.available))])]),
+        choices.controls('搜索待废弃物资名称或存放地点'),
+        h('p',{class:'inventory-choice-count',role:'status'},'匹配 '+choices.filtered.value.length+' 种物资；已选物资保留'),
+        h('label',['申请物资',h('select',{name:'resourceId',required:true,value:resource.value,onChange:event=>{resource.value=event.target.value}},[h('option',{value:''},'请选择'),...choices.options(resource.value).map(item=>h('option',{value:item.id},item.name+' · 可用 '+item.available+(item.location?' · '+item.location:'')))])]),
         h('label',['废弃数量',h('input',{name:'quantity',type:'number',required:true,min:1,max:100000,step:1})]),
         h(ReviewerSelect,{kind:'disposals'}), h('label',['损坏或废弃原因',h('textarea',{name:'reason',required:true,maxlength:1000})]),
         h('button',{class:'primary',disabled:busy.value},'提交废弃申请'),submissionFeedback(notice.value,error.value,busy.value),

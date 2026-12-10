@@ -53,7 +53,6 @@ export default {
             ]),
             key === 'tasks' ? statusBadge(item.status, taskLabels[item.status]) : key === 'attendance' ? statusBadge('done', '已签到')
               : statusBadge(item.status === 'approved' ? item.end_at <= Date.now() / 1000 ? 'done' : 'doing' : item.status, item.status === 'approved' ? item.end_at <= Date.now() / 1000 ? '已结束' : item.start_at > Date.now() / 1000 ? '即将举办' : '进行中' : item.status === 'pending' ? '待审批' : '已退回'),
-            key === 'activities' ? h('a', { href: '#/activities/details?id=' + item.id }, '查看活动') : key === 'tasks' ? h('a', { href: '#/tasks?id=' + item.id }, '查看任务') : null,
           ])))) : h('p', { class: 'empty' }, '暂无可见的' + label + '记录'),
         ],
       ])

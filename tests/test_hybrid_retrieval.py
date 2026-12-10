@@ -80,6 +80,26 @@ class HybridRetrievalTests(unittest.TestCase):
     def ask(self, client=None, question='refund', **extra):
         return self.ok((client or self.owner).post('/api/knowledge-questions', json={'question': question, **extra}))
 
+    def test_approved_templates_enter_hybrid_index_but_private_and_pending_stay_out(self):
+        first = self.activity(self.departments[0]); second = self.activity(self.departments[1])
+        template = self.upload('模板填写发票凭证示例，金额为待填写占位。', name='会议报销模板.txt', category='会议记录', isTemplate=True, activityId=first)
+        self.upload('跨部模板秘密发票凭证', category='会议记录', isTemplate=True, activityId=second)
+        self.upload('待审模板秘密发票凭证', category='会议记录', isTemplate=True, approved=False, activityId=first)
+        result = self.ask(self.mobile[0], category='会议记录')
+        self.assertEqual([source['id'] for source in result['sources']], [template])
+        self.assertTrue(result['sources'][0]['isTemplate'])
+        self.assertIn('不代表实际活动', result['sources'][0]['excerpt'])
+        self.assertIn('模板', self.modelCalls[0])
+        for forbidden in ('跨部模板秘密', '待审模板秘密'):
+            self.assertNotIn(forbidden, str(self.requests))
+            self.assertNotIn(forbidden, str(self.modelCalls))
+        with closing(connect()) as db:
+            self.assertGreater(db.execute('SELECT COUNT(*) FROM knowledge_vectors v JOIN knowledge_chunks c ON c.id=v.chunk_id WHERE c.document_id=?', (template,)).fetchone()[0], 0)
+        self.ok(self.owner.delete(f'/api/documents/{template}'))
+        self.requests.clear()
+        self.assertEqual(self.ask(self.mobile[0], category='会议记录')['sources'], [])
+        self.assertEqual(self.requests, [])
+
     def test_semantic_recall_without_word_overlap_then_rerank(self):
         semantic = self.upload('经费申请须提供发票凭证。', name='财务制度.txt')
         lexical = self.upload('refund keyword unrelated document', name='词面干扰.txt')

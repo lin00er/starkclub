@@ -1,0 +1,12 @@
+{
+  "frozenAt": "2026-12-09T18:45:09.213579+08:00",
+  "protocol": "运行前冻结实现与12份合成简历；同一开发者自编预设，非独立盲测。规则保护单测和真实模型首次结果分开记录，不改题追求满分。",
+  "sourceHashes": {
+    "backend/services/resume_screening.py": "f11041cc641f5643aba3560a54f60b44429d37694fdb443f2203e8585b91cd51",
+    "backend/services/resume_extraction.py": "5b409699bf0f8e5113aedd10b545728a5a017d3a7b46d09e3315b24cbd544057",
+    "backend/services/resume_ocr.py": "74dfceb1e46bd43692c1d1a810f0d0c49e2e03f541b5061c1aaf78298ef22fd9",
+    "backend/routes/resume_screenings.py": "eb3d1b3d0bf53b51a1d65de5645df91eec51f413a2febe30af72b557cb07b196",
+    "backend/services/resume_history.py": "0fb7e51c87a9c8785e44d672a46f5776fa6bd245217710f089d3288c6df51dd6"
+  },
+  "datasetHash": "95b80f5ec9781641720f00d4b57268d379e528a888927f72ce5c7ddd397aca10"
+}

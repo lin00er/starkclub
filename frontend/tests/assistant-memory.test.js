@@ -70,7 +70,7 @@ test('完整对话页显示独立历史侧栏与可控记忆设置',async()=>{
   await renderToString(createSSRApp({setup(){provide(pageRefreshKey,()=>{});return()=>h(RouterView)}}).use(pinia).use(router))
   const store=useAssistantChat(pinia);store.current={id:1,revision:1,title:'测试历史',memory:{summary:'活动（咨询2次）',recentCount:6},messages:[]};store.conversations=[{id:1,title:'测试历史'}]
   const markup=await renderToString(createSSRApp({render}).use(pinia))
-  assert.match(markup,/对话列表/);assert.match(markup,/测试历史/);assert.match(markup,/短期记忆/);assert.match(markup,/主题摘要/);assert.match(markup,/长期偏好/);assert.match(markup,/workbench\/models/)
+  assert.match(markup,/对话列表/);assert.match(markup,/测试历史/);assert.match(markup,/短期记忆/);assert.match(markup,/主题摘要/);assert.match(markup,/长期偏好/);assert.doesNotMatch(markup,/href="#\/workbench\/models/)
 })
 
 test('侧边助手隐藏模型配置，引用默认折叠且移除不改变草稿',async()=>{

@@ -7,6 +7,7 @@ from .office import ledger_actor,actor_department
 from ..services.member_invitations import write_transaction
 from ..services.notifications import notify
 from ..services.approval_reviewers import assign_reviewer, selected_reviewer_allowed
+from ..services.permissions import department_scope_allows
 
 router=APIRouter(prefix='/api')
 
@@ -20,6 +21,7 @@ class DisposalRequest(BaseModel):
 
 
 def allowed(actor,row,review=False):
+    if not department_scope_allows(actor,row['department_id']):return False
     if review and not selected_reviewer_allowed(actor,row):return False
     permissions=actor.get('permissions')
     if permissions is not None and actor.get('originalRole')!='president':
@@ -54,7 +56,7 @@ def disposal_requests(request:Request,db:Database):
     rows=db.execute("""SELECT x.*,i.name AS resource_name,m.display_name,d.name AS department_name,r.display_name AS reviewer_name
         FROM inventory_disposal_requests x JOIN inventory i ON i.id=x.resource_id JOIN members m ON m.id=x.member_id
         LEFT JOIN departments d ON d.id=x.department_id LEFT JOIN members r ON r.id=x.reviewed_by ORDER BY x.id DESC""")
-    return success([dict(row)|{'can_review':row['status']=='pending' and allowed(actor,row,True)} for row in rows if row['member_id']==actor['id'] or allowed(actor,row) or allowed(actor,row,True)])
+    return success([dict(row)|{'can_review':row['status']=='pending' and allowed(actor,row,True)} for row in rows if department_scope_allows(actor,row['department_id']) and (row['member_id']==actor['id'] or allowed(actor,row) or allowed(actor,row,True))])
 
 
 class DisposalReview(BaseModel):

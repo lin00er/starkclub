@@ -153,8 +153,13 @@ class ManagementExtensions(unittest.TestCase):
             def do_POST(self):
                 payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 requests.append((self.path, payload))
+                # 本地供应商模拟同时覆盖连接测试、结构化回答及第二次引用复核。
+                prompt = payload['messages'][0]['content']
+                answer = (json.dumps({'supported': [True]}, ensure_ascii=False) if '引用审核员' in prompt else
+                          json.dumps({'claims': [{'text': '联系值班老师', 'evidence': [{'citation': 1, 'quote': '遇到停电联系值班老师'}]}]}, ensure_ascii=False)
+                          if '只输出JSON' in prompt else '连接成功')
                 content = json.dumps({'id': 'test', 'object': 'chat.completion', 'created': 1, 'model': 'test-model',
-                    'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': '联系值班老师 [1]'}, 'finish_reason': 'stop'}]}).encode()
+                    'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': answer}, 'finish_reason': 'stop'}]}).encode()
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.send_header('Content-Length', str(len(content)))
@@ -177,7 +182,8 @@ class ManagementExtensions(unittest.TestCase):
             result = self.ok(self.owner.post('/api/knowledge-questions', json={'question': '停电怎么办'}))
             self.assertIn('值班老师', result['answer'])
             self.assertTrue(result['sources'])
-            self.assertEqual(len(requests), 2)
+            self.assertEqual(result['citationCheck']['status'], 'quote_verified')
+            self.assertEqual(len(requests), 3)
             self.assertEqual(requests[1][0], '/v1/chat/completions')
             self.assertEqual(requests[1][1]['model'], 'test-model')
         finally:

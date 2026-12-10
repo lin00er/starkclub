@@ -15,7 +15,7 @@ def validate_category(category):
 
 
 def writable_folder(db, actor, folderId, category):
-    """文件夹组织由创建者、同部门管理员或社长维护，不授予文件读取权限。"""
+    """按文档上传权限组织本人/本部门或共享目录，不能借查看范围取得写权限。"""
     row = db.execute('''SELECT f.*, m.department_id,m.role AS owner_role FROM document_folders f
                         JOIN members m ON m.id = f.owner_id WHERE f.id = ? AND f.category = ?''',
                      (folderId, category)).fetchone()
@@ -23,9 +23,22 @@ def writable_folder(db, actor, folderId, category):
         return False
     if row['deleted_at']:
         return False
+    from .permissions import department_scope_allows
+    originalRole = actor.get('originalRole', actor['role'])
+    if originalRole == 'president':
+        return True
+    profile = actor.get('permissions')
+    if profile is not None and not profile.get('documents.upload'):
+        return False
+    if profile is None and originalRole != 'department_admin':
+        return False
+    if not department_scope_allows(actor, row['department_id'], public=row['owner_role'] == 'president'):
+        return False
+    if profile is not None and profile.get('documents.upload') == 'all':
+        return True
     departmentId = db.execute('SELECT department_id FROM members WHERE id = ?', (actor['id'],)).fetchone()[0]
-    return (actor['role'] == 'president' or row['owner_id'] == actor['id'] or (actor['role'] == 'department_admin' and row['owner_role'] == 'president')
-            or (actor['role'] == 'department_admin' and departmentId is not None and row['department_id'] == departmentId))
+    return (row['owner_id'] == actor['id'] or row['owner_role'] == 'president'
+            or departmentId is not None and row['department_id'] == departmentId)
 
 
 def library_folders(db, actor, documents):
