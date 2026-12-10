@@ -1,3 +1,4 @@
+import {clubApiUrl,clubPageUrl} from '../club-scope.js'
 import { h, ref, cloneVNode, onMounted, onUnmounted } from 'vue'
 import { api } from '../api/index.js'
 import { encodeAttachment } from '../attachment.js'
@@ -10,7 +11,7 @@ export default {
   setup() {
     const data = ref(null), error = ref(''), notice = ref(''), busy = ref(false), albumKind = ref('team')
     const previewDraft=ref(null), previewFrame=ref(null), previewVisible=ref(false), activeSection=ref('appearance')
-    const publicUrl=import.meta.env?.VITE_PUBLIC_WEB_URL || (typeof window==='undefined'?'http://127.0.0.1:5174/':window.location.protocol+'//'+window.location.hostname+':5174/')
+    const publicUrl=clubPageUrl(import.meta.env?.VITE_PUBLIC_WEB_URL || (typeof window==='undefined'?'http://127.0.0.1:5174/':window.location.protocol+'//'+window.location.hostname+':5174/'))
     const publicOrigin=new URL(publicUrl).origin
     const formDrafts=ref({}),previewPatches=new Map()
     const clone=value=>JSON.parse(JSON.stringify(value))
@@ -130,14 +131,14 @@ export default {
             attachment:await encodeAttachment(values.get('photo')),caption:values.get('caption'),
           }),null,'photo-'+album.id),
           h('div',{class:'recruitment-photo-editor'},album.photos.map(photo=>h('article',{key:photo.id},[
-            h('img',{src:'/api/recruitment-photos/'+photo.id+'/content',alt:photo.caption||photo.name,loading:'lazy'}),
+            h('img',{src:clubApiUrl('/api/recruitment-photos/')+photo.id+'/content',alt:photo.caption||photo.name,loading:'lazy'}),
             h('p',photo.caption||photo.name),h('button',{disabled:busy.value,onClick:()=>run(()=>api('/recruitment-photos/'+photo.id,'PUT',{hidden:!photo.hidden}))},photo.hidden?'恢复展示':'隐藏照片'),
           ]))),
         ])),
         ]),
         ]),
         previewVisible.value?h('section',{class:'recruitment-live-preview'},[h('h2','保存前预览'),
-          h('iframe',{ref:previewFrame,src:publicUrl+'?preview=1',title:'招新样式实时预览',onLoad:sendPreview})]):null,
+          h('iframe',{ref:previewFrame,src:(()=>{const url=new URL(publicUrl);url.searchParams.set('preview','1');return url.href})(),title:'招新样式实时预览',onLoad:sendPreview})]):null,
       ]),
     ])
   },

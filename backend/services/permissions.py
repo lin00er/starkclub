@@ -116,7 +116,7 @@ def effective_actor(db,actor):
 def resolve_capability(path,method):
     p=path.removeprefix('/api/')
     get=method=='GET'
-    if p in ('permissions','permission-catalog','permission-batches') or p.startswith(('permissions/','permission-defaults')) or 'manager-credentials' in p or p in ('club-handovers','department-handovers','account-reset-targets','account-reset-codes'):return 'governance'
+    if p in ('permissions','permission-catalog','permission-batches') or p.startswith(('permissions/','permission-defaults','club-invitations')) or 'manager-credentials' in p or p in ('club-handovers','department-handovers','account-reset-targets','account-reset-codes'):return 'governance'
     if p.startswith(('account-settings','account-recoveries')):return None
     if p.startswith('wechat-notification-settings'):return 'wechat.manage'
     if p.startswith('map-settings'):return 'maps.manage'

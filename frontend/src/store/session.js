@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { api } from '../api/index.js'
+import { api, platformApi } from '../api/index.js'
+import {currentClubCode} from '../club-scope.js'
 import{useAssistantChat}from'./assistant-chat.js'
 
 let restoration
@@ -14,7 +15,11 @@ export const useSession = defineStore('admin-session', {
     },
     async loadSession() {
       try {
-        this.account = await api('/workspace-sessions/current')
+        if(currentClubCode())this.account = await api('/workspace-sessions/current')
+        else {
+          try {this.account = await platformApi('/sessions/current')}
+          catch(error){if(error.status!==401)throw error;this.account = await api('/workspace-sessions/current')}
+        }
         this.error = ''
         this.ready = true
       } catch (failure) {
@@ -38,7 +43,16 @@ export const useSession = defineStore('admin-session', {
       this.busy = true
       this.error = ''
       try {
-        this.account = await api('/workspace-sessions', 'POST', { username, password })
+        try {
+          this.account = await platformApi('/sessions', 'POST', {username,password})
+        } catch(error) {
+          if(error.status!==401)throw error
+          this.account = await api('/workspace-sessions', 'POST', { username, password })
+        }
+        if(this.account.platformOnly && currentClubCode()){
+          try{this.account=await platformApi('/clubs/'+encodeURIComponent(currentClubCode())+'/sessions','POST')}
+          catch(error){if(error.status!==403)throw error}
+        }
         this.ready = true
         return true
       } catch (failure) {
@@ -53,7 +67,8 @@ export const useSession = defineStore('admin-session', {
       this.busy = true
       this.error = ''
       try {
-        await api(this.account?.planningOnly ? '/planning-sessions/current' : '/admin-sessions/current', 'DELETE')
+        if(!this.account?.platformOnly)await api(this.account?.planningOnly ? '/planning-sessions/current' : '/admin-sessions/current', 'DELETE')
+        if(this.account?.platformOnly||this.account?.platformAccount)await platformApi('/sessions/current','DELETE')
         useAssistantChat().clear()
         this.account = null
         return true

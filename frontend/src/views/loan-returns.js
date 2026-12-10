@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { submissionFeedback } from '../components/submission-feedback.js'
 import { h, ref } from 'vue'
@@ -53,7 +54,7 @@ export default {
             h('td', h('input', { type: 'checkbox', 'aria-label': '选择' + item.resource_name, disabled: busy.value || !eligible(item), checked: selection.ids.value.includes(item.id), onChange: event => selection.toggle(item.id, event.target.checked) })),
             h('td', item.resource_name + ' × ' + item.quantity), h('td', (item.department_name || '未分配') + ' · ' + item.display_name),
             h('td', statusBadge(reviewing ? item.status : item.return_pending ? 'pending' : history?.status === 'rejected' ? 'rejected' : 'available', reviewing ? labels[item.status] : item.return_pending ? '归还待审批' : history?.status === 'rejected' ? '被退回，可重新提交' : '可申请归还')),
-            h('td', history?.note || '—'), h('td', history?.files?.map(file => previewButton(file.name, '/api/loan-return-files/' + file.id + '?preview=true')) || '—'),
+            h('td', history?.note || '—'), h('td', history?.files?.map(file => previewButton(file.name, clubApiUrl('/api/loan-return-files/') + file.id + '?preview=true')) || '—'),
             h('td', history ? (history.reviewer_name || '尚未审核') + (history.review_note ? ' · ' + history.review_note : '') : '—'),
           ])
         })),

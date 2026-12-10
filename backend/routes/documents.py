@@ -29,7 +29,8 @@ sizeLimit = 8 * 1024 * 1024
 
 
 def storage_path(key):
-    return Path(os.getenv("STACKCLUB_UPLOAD_DIR", str(Path(__file__).resolve().parents[1] / "uploads"))) / key
+    from ..club_context import upload_directory
+    return upload_directory() / key
 
 
 def visible_documents(db, actor, documentId=None, category=None, reviewAccess=False):

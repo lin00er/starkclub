@@ -11,6 +11,8 @@ export function createAdminRouter(pinia, history = createWebHashHistory()) {
     scrollBehavior: () => ({ top: 0 }),
     routes: [
       { path: '/login', name: 'login', component: () => import('../views/login.js'), meta: { label: '登录' } },
+      {path:'/register',name:'register',component:()=>import('../views/register.js'),meta:{label:'注册账号'}},
+      {path:'/clubs',name:'my-clubs',component:()=>import('../views/my-clubs.js'),meta:{label:'我的社团'}},
       {path:'/activities/plans/versions',redirect:to=>({name:'activity-plan-review',query:to.query})},
       {path:'/activities/plans',redirect:to=>({name:'activity-plan-review',query:to.query})},
       {path:'/documents/models',redirect:{name:'model-settings'}},
@@ -37,16 +39,18 @@ export function createAdminRouter(pinia, history = createWebHashHistory()) {
     const session = useSession(pinia)
     await session.restore()
     if (!session.account) {
-      if (to.name === 'login') return true
+      if (['login','register'].includes(to.name)) return true
       return { name: 'login', query: to.path === '/' ? {} : { next: to.fullPath } }
     }
+    if(session.account.platformOnly)return to.name==='my-clubs'?true:{name:'my-clubs'}
+    if(to.name==='my-clubs')return {name:'login'}
     if(to.name===previewPage.name){
       const target=previewDestination(router,to.query.source,to.query.title,to.query.download)
       if(target)return {...target,replace:true}
     }
     if(to.meta.page?.preview)to.meta.label=String(to.query.title||'文件预览').slice(0,180)
-    if (to.name === 'login' || !canOpen(to.meta.page, session.account)) {
-      return { name: session.account.planningOnly ? 'activity-plan-review' : session.account.permissions != null && session.account.role!=='president' ? 'my-todos' : session.account.specialty === 'finance' ? 'reimbursement-history' : session.account.specialty === 'assets' ? 'inventory' : 'overview' }
+    if (['login','register'].includes(to.name) || !canOpen(to.meta.page, session.account)) {
+      return { name: session.account.basicMember ? 'member-home' : session.account.planningOnly ? 'activity-plan-review' : session.account.permissions != null && session.account.role!=='president' ? 'my-todos' : session.account.specialty === 'finance' ? 'reimbursement-history' : session.account.specialty === 'assets' ? 'inventory' : 'overview' }
     }
     return true
   })

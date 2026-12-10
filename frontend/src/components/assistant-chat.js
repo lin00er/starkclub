@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import{h,ref,computed,onMounted,nextTick,watch}from'vue'
 import{useAssistantChat}from'../store/assistant-chat.js'
 import{onPageRefresh}from'./page-refresh.js'
@@ -47,7 +48,7 @@ export default{
       message.sources?.length?h('ul',message.sources.map(source=>h('li',[
         ['system','activity','business','selection'].includes(source.type)
           ?(source.type==='selection'?h('span','['+source.citation+'] '+source.name):h('span','['+source.citation+'] '+source.name))
-          :previewButton('['+source.citation+'] '+source.name,'/api/documents/'+source.id+'/preview'),
+          :previewButton('['+source.citation+'] '+source.name,clubApiUrl('/api/documents/')+source.id+'/preview'),
         source.location?h('small',source.location):null,source.warning?h('small',source.warning):null,
         source.excerpt?h('details',[h('summary','查看引用片段'),h('p',source.excerpt)]):null,
       ]))):null,

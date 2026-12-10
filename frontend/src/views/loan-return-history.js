@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import { h, ref } from 'vue'
 import { api } from '../api/index.js'
 import { exportTables } from '../export.js'
@@ -39,7 +40,7 @@ export default {
             h('tbody', controls.rows.value.map(item => h('tr', { key: item.id }, [h('td', '#' + item.id), h('td', item.resource_name), h('td', item.quantity),
               h('td', (item.department_name || '未分配') + ' · ' + item.display_name), h('td', statusBadge(item.status, labels[item.status])),
               h('td', { class: 'table-wrap' }, item.note), h('td', time(item.create_time)), h('td', { class: 'table-wrap' }, (item.reviewer_name || '尚未审核') + (item.review_note ? ' · ' + item.review_note : '')),
-              h('td', item.files?.map(file => previewButton(file.name, '/api/loan-return-files/' + file.id + '?preview=true')) || '无'),
+              h('td', item.files?.map(file => previewButton(file.name, clubApiUrl('/api/loan-return-files/') + file.id + '?preview=true')) || '无'),
             ]))),
           ])), controls.pagination(),
           !controls.rows.value.length ? h('p', { class: 'empty' }, busy.value ? '正在加载归还情况…' : '暂无符合条件的归还记录') : null,

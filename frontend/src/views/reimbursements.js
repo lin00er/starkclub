@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import PageFilterReset from '../components/page-filter-reset.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { submissionFeedback } from '../components/submission-feedback.js'
@@ -97,8 +98,8 @@ export default {
         item.review_note ? h('p', { class: item.status === 'rejected' ? 'rejection-note' : '' }, '审核说明：' + item.review_note) : null,
         item.over_budget ? h('p', { class: 'rejection-note' }, '该活动累计申请金额超出预算，请核对凭据和预算。') : null,
         h('div', { class: 'expense-attachments' }, [
-          item.attachment_id ? previewButton(item.attachment_name || '历史凭证附件', '/api/attachments/' + item.attachment_id + '?preview=true') : null,
-          ...(item.files || []).map(file => h('div', { key: file.id }, [previewButton(file.name, '/api/reimbursement-files/' + file.id + '?preview=true'), h('a', { href: '/api/reimbursement-files/' + file.id, download: '' }, '下载')])),
+          item.attachment_id ? previewButton(item.attachment_name || '历史凭证附件', clubApiUrl('/api/attachments/') + item.attachment_id + '?preview=true') : null,
+          ...(item.files || []).map(file => h('div', { key: file.id }, [previewButton(file.name, clubApiUrl('/api/reimbursement-files/') + file.id + '?preview=true'), h('a', { href: clubApiUrl('/api/reimbursement-files/') + file.id, download: '' }, '下载')])),
           !item.attachment_id && !item.files?.length ? h('p', { class: 'empty' }, '未上传凭证') : null,
         ]),
       ]

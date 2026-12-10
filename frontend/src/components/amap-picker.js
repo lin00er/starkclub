@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import{h,ref,onMounted,onUnmounted,watch}from'vue'
 import{api}from'../api/index.js'
 
@@ -5,7 +6,7 @@ let loading
 async function loadMap(key){
   if(window.AMap)return window.AMap
   if(!loading)loading=new Promise((resolve,reject)=>{
-    window._AMapSecurityConfig={serviceHost:window.location.origin+'/api/amap-proxy'}
+    window._AMapSecurityConfig={serviceHost:window.location.origin+clubApiUrl('/api/amap-proxy')}
     const script=document.createElement('script');script.src='https://webapi.amap.com/maps?v=2.0&key='+encodeURIComponent(key)
     script.onload=()=>window.AMap?resolve(window.AMap):reject(new Error('地图加载失败，请检查安全配置'))
     script.onerror=()=>reject(new Error('无法加载高德地图，请检查网络及域名白名单'))

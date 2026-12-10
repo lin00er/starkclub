@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import PageFilterReset from '../components/page-filter-reset.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { submissionFeedback } from '../components/submission-feedback.js'
@@ -89,7 +90,7 @@ export default {
           h(DataBars, { title: '库存数量 · 前 6 项', entries: [...inventory.value].sort((a, b) => b.quantity - a.quantity).slice(0, 6).map(item => ({ label: item.name, value: item.quantity })) }),
           h(DataBars, { title: '物资地点分布', type: 'segments', entries: [...new Map(inventory.value.map(item => [item.location || '未填写地点', 0])).keys()].map((location,index) => ({ label: location, color:'hsl('+((index*137.508)%360).toFixed(2)+' 62% 47%)', value: inventory.value.filter(item => (item.location || '未填写地点') === location).reduce((sum, item) => sum + item.quantity, 0) })) }),
         ]),
-        owner ? h('a', { href: '/api/inventory-examples' }, '下载测试物资列表（Excel）') : null,
+        owner ? h('a', { href: clubApiUrl('/api/inventory-examples') }, '下载测试物资列表（Excel）') : null,
         stockControls.controls('搜索物资名称、存放地点'),
         table([['物资名称', item => item.name], ['数量', item => item.quantity], ['可用数量', item => item.available],
           ['地点', item => item.location || '未填写'], ['入库时间', item => item.stocked_at || '未填写']], stockControls.rows.value),
@@ -158,7 +159,7 @@ export default {
           ['是否归还', item => item.status === 'returned' ? '是' : item.status === 'approved' ? '否' : '尚未借出'],
           ['归还截止日期', item => [formatTime(item.return_deadline), item.status === 'approved' && item.return_deadline && item.return_deadline < Date.now() / 1000 ? h('span', { class: 'overdue-label' }, ' 已逾期') : null]],
           ['状态', item => statusBadge(item.status === 'approved' ? 'doing' : item.status, loanStatuses[item.status])],
-          ['借用凭据', item => item.files?.length ? item.files.map(file => previewButton(file.name, '/api/loan-files/' + file.id + '?preview=true')) : '无'],
+          ['借用凭据', item => item.files?.length ? item.files.map(file => previewButton(file.name, clubApiUrl('/api/loan-files/') + file.id + '?preview=true')) : '无'],
           ['操作', item => [
             props.mode === 'loan-approvals' && item.can_review ? ['approved', 'rejected'].map(status => button(status === 'approved' ? '批准借用' : '退回', async () => {
               await api('/loans/' + item.id + '/status', 'PUT', { status }); await refresh()

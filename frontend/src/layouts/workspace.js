@@ -14,6 +14,7 @@ import ResizableAssistant from '../components/resizable-assistant.js'
 import FloatingAssistantLauncher from '../components/floating-assistant-launcher.js'
 import AssistantMascot from '../components/assistant-mascot.js'
 import{useAssistantChat}from'../store/assistant-chat.js'
+import {clubPageUrl} from '../club-scope.js'
 
 function sectionIcon(label){
   const paths={工作台:['M3 3h7v7H3z','M14 3h7v7h-7z','M3 14h7v7H3z','M14 14h7v7h-7z'],权限分配:['M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7l-9-4Z','m8 12 3 3 5-6'],活动管理:['M4 5h16v16H4z','M8 3v4m8-4v4M4 10h16','M8 14h2m4 0h2m-8 3h2'],任务管理:['M5 4h14v17H5z','M9 2h6v4H9z','m8 13 3 3 5-6'],报销管理:['M5 3h14v18l-3-2-4 2-4-2-3 2V3Z','M9 7l3 3 3-3M8 11h8m-8 4h8m-4-5v7'],'AI 社团助手':['m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z'],招新管理:['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2','M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','M20 8v6','M17 11h6'],物资管理:['M3 7 12 3l9 4-9 4-9-4Z','M3 7v10l9 4 9-4V7','M12 11v10','M7.5 5l9 4'],成员管理:['M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2','M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','M17 4a4 4 0 0 1 0 8','M21 21v-2a4 4 0 0 0-3-3.87'],文档管理:['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z','M14 2v6h6','M8 13h8','M8 17h6']}
@@ -180,7 +181,7 @@ export default {
             h('span', { class: 'rail-brand', title:'社栈 StackClub', 'aria-label': 'StackClub 社栈' }, h('img',{src:'/brand/stackclub-mark.svg',alt:'',width:38,height:38})),
             ...primarySections
               .map(section => h('button', {
-                key: section.label, title: section.label, 'aria-label': section.label,
+                key: section.label, title: account.basicMember&&section.label==='活动管理'?'活动协作':section.label, 'aria-label': account.basicMember&&section.label==='活动管理'?'活动协作':section.label,
                 'aria-current': route.meta.page?.group === section.label ? 'true' : undefined,
                 'aria-expanded': route.meta.page?.group === section.label && route.meta.page?.secondary !== false ? !secondaryCollapsed.value : undefined,
                 'aria-controls': route.meta.page?.secondary !== false ? 'secondary-navigation' : undefined,
@@ -194,13 +195,13 @@ export default {
                   navigate(first.name)
                 },
               }, [h('span', { class: 'rail-icon', 'aria-hidden': 'true' }, sectionIcon(section.label)),
-                h('span', { class: 'rail-label' }, section.label)])),
+                h('span', { class: 'rail-label' }, account.basicMember&&section.label==='活动管理'?'活动协作':section.label)])),
           ]),
           h('nav', { ref: secondaryNavigation, id: 'secondary-navigation', class: ['sidebar secondary-navigation', { 'navigation-collapsed': noSecondary }],
             'aria-label': '具体功能', 'aria-hidden': noSecondary ? 'true' : undefined, inert: noSecondary ? true : undefined }, [
             h('span', { class: 'navigation-indicator secondary-indicator', 'aria-hidden': 'true', style: secondaryIndicator.value }),
             h(Transition, { name: 'navigation-switch', mode: 'out-in', onAfterEnter: updateNavigationIndicator }, { default: () => h('div', { class: 'secondary-menu', key: route.meta.page?.group }, [
-            h('h2', route.meta.page?.group),
+            h('h2', account.basicMember&&route.meta.page?.group==='活动管理'?'活动协作':route.meta.page?.group),
             ...pages.filter(page => page.group === route.meta.page?.group && canOpen(page, account))
               .map(page => h(RouterLink, { key: page.name, to: { name: page.name } }, () => page.label)),
             ]) }),
@@ -209,7 +210,7 @@ export default {
         h('div', { class: 'workspace' }, [
           h('header', { class: 'topbar' }, [
             h('div', { class: 'workspace-trail', 'aria-label': '当前位置' }, [
-              h('span', route.meta.page?.group), h('span', { 'aria-hidden': 'true' }, '/'), h('strong', route.meta.label),
+              h('span', account.basicMember&&route.meta.page?.group==='活动管理'?'活动协作':route.meta.page?.group), h('span', { 'aria-hidden': 'true' }, '/'), h('strong', route.meta.label),
             ]),
             h('div', { class: 'account-actions' }, [
               account.specialty || account.planningOnly ? null : h(Notifications),
@@ -220,6 +221,8 @@ export default {
                 ]),
                 h('div',{class:'account-menu-card'},[
                   h('header',[h('strong',account.displayName||account.display_name||account.username||'我的账号'),h('span',{class:'account-role'},roleLabels[account.specialty||account.role])]),
+                  account.clubName?h('p',{class:'account-menu-caption'},account.clubName):null,
+                  account.platformAccount?h('button',{onClick:()=>{if(confirmCredentialLoss())window.location.assign(clubPageUrl('/','','/clubs'))}},'我的社团 / 切换社团'):null,
                   h('span',{class:'account-menu-caption'},'设置'),
                   h('nav',{'aria-label':'设置菜单'},pages.filter(page=>page.group==='设置'&&canOpen(page,account)).map(page=>h(RouterLink,{to:{name:page.name},onClick:()=>{if(settingsMenu.value)settingsMenu.value.open=false}},()=>page.label))),
                   h('button', {class:'account-logout',disabled: session.busy, onClick: async () => {

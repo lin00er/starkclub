@@ -241,7 +241,7 @@ test('小程序借用凭据按物资隔离并随申请提交，成功后清理�
 test('文档与 AI 导航独立，设置集中配置入口，部门维护归入工作台', () => {
   assert.deepEqual(sections.find(section => section.label === '文档管理').pages.map(page => page.name), ['documents', 'document-upload', 'document-uploads', 'document-approvals', 'document-delete'])
   assert.deepEqual(sections.find(section => section.label === 'AI 社团助手').pages.map(page => page.name), ['knowledge-assistant'])
-  assert.deepEqual(sections.find(section => section.label === '工作台').pages.map(page => page.name), ['overview', 'my-todos', 'departments', 'member-handover'])
+  assert.deepEqual(sections.find(section => section.label === '工作台').pages.map(page => page.name), ['overview', 'my-todos', 'member-home', 'departments', 'member-handover'])
   assert.deepEqual(sections.find(section => section.label === '设置').pages.map(page=>page.name), ['account-settings','model-settings','map-settings','wechat-settings'])
   assert.equal(sections.find(section => section.label === '设置').primary, false)
   assert.equal(sections.some(section => section.label === '社团管理'), false)
@@ -333,6 +333,7 @@ test('成员登录使用独立会话，刷新恢复协作身份，退出撤销�
   setActivePinia(createPinia())
   const session = useSession(), calls = []
   globalThis.fetch = async (path, options = {}) => {
+    if(path.startsWith('/api/platform/'))return new Response(JSON.stringify({code:401,msg:'请先登录个人账号'}),{status:401})
     calls.push([path, options.method])
     return reply({ id: 3, role: 'member', planningOnly: true })
   }

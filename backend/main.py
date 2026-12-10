@@ -44,17 +44,29 @@ from .services.wechat_notifications import deliver_notifications
 from .services.permissions import PermissionDenied
 from .routes.approval_reviewers import router as approval_reviewers_router
 from .routes.resume_screenings import router as resume_screenings_router
+from .routes.platform import router as platform_router
+from .routes.club_invitations import router as club_invitations_router
+from .club_middleware import ClubScopeMiddleware
+from .services.platform_accounts import PlatformError, all_clubs, use_club
 
 
 @asynccontextmanager
 async def lifespan(app):
     initialize_database()
+    for club in all_clubs():
+        if (club['directory'] / 'club.sqlite3').is_file():
+            with use_club(club):
+                initialize_database()
     async def remind_activities():
         def refresh():
-            with closing(connect()) as db:
-                refresh_activity_reminders(db)
-                refresh_due_tasks(db)
-                deliver_notifications(db)
+            for club in [None, *all_clubs()]:
+                try:
+                    with use_club(club), closing(connect()) as db:
+                        refresh_activity_reminders(db)
+                        refresh_due_tasks(db)
+                        deliver_notifications(db)
+                except Exception:
+                    logging.getLogger(__name__).warning('社团提醒生成失败，将在下次检查时重试')
         while True:
             try:
                 await asyncio.to_thread(refresh)
@@ -71,6 +83,16 @@ async def lifespan(app):
 
 
 app = FastAPI(title="StackClub 社栈", lifespan=lifespan)
+app.add_middleware(ClubScopeMiddleware)
+
+
+@app.exception_handler(PlatformError)
+async def platform_error(request: Request, error: PlatformError):
+    return failure(error.status, error.message)
+
+
+app.include_router(platform_router)
+app.include_router(club_invitations_router)
 
 
 @app.exception_handler(PermissionDenied)

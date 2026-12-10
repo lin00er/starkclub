@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import{h,ref}from'vue'
 import{hasFeature}from'../components/feature-access.js'
 import{api}from'../api/index.js'
@@ -35,7 +36,7 @@ export default{
             h('td',item.deadline?new Date(item.deadline*1000).toLocaleString():item.start_at?new Date(item.start_at*1000).toLocaleString()+' · '+item.location:item.amount_cents?'¥'+(item.amount_cents/100).toFixed(2):item.quantity?'数量 '+item.quantity:'—'),
             h('td',{class:'todo-row-title',title:item.review_note},[item.reference_no||'—',item.review_note?h('small',item.review_note):null]),
             tab.value==='documents'?h('td',[
-              tab.value==='documents'&&!item.deleted_at&&hasFeature(props.account,'documents.read',true)?previewButton(item.title,'/api/documents/'+item.id+'/preview'):null,
+              tab.value==='documents'&&!item.deleted_at&&hasFeature(props.account,'documents.read',true)?previewButton(item.title,clubApiUrl('/api/documents/')+item.id+'/preview'):null,
             ]):null,
           ]))),
         ])),controls.pagination(),!controls.rows.value.length?h('p',{class:'empty'},'暂无符合条件的记录'):null,

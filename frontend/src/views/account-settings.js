@@ -20,7 +20,7 @@ export default{
     onPageRefresh(()=>run(refresh))
     const input=(label,name,type='text',extra={})=>h('label',[label,h('input',{name,type,required:true,autocomplete:type==='password'?'new-password':'off',...extra})])
     return()=>h('section',{class:'account-settings',ref:element=>{root=element}},[
-      h('h2','账号设置'),h('p','当前账号：'+(info.value.username||'尚未开通密码账号')+' · '+(info.value.wechatBound?'已绑定微信，可在小程序找回':'未绑定微信，忘记密码请联系社长核验重置')),
+      h('h2','账号设置'),h('p','当前账号：'+(info.value.username||'尚未开通密码账号')+' · '+(info.value.platformAccount?'平台个人账号，修改会影响你加入的所有社团':info.value.wechatBound?'已绑定微信，可在小程序找回':'未绑定微信，忘记密码请联系社长核验重置')),
       h('div',{class:'account-settings-grid'},[
         h('article',{class:'functional-panel'},[h('h3','修改账号名'),h('p','支持3～80位字母、数字、下划线、横线和点。修改后需重新登录。'),h('form',{onSubmit:event=>{
           event.preventDefault();const form=event.currentTarget,values=Object.fromEntries(new FormData(form));if(!confirmCredentialLoss())return

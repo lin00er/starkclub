@@ -30,9 +30,10 @@ answerStyle = (
 
 def secret_cipher():
     """API Key 加密入库；本地密钥与 SQLite 同目录，可通过环境变量另行托管。"""
-    key = os.getenv('STACKCLUB_MODEL_ENCRYPTION_KEY')
+    from ..club_context import database_path, currentClub
+    key = None if currentClub.get() else os.getenv('STACKCLUB_MODEL_ENCRYPTION_KEY')
     if not key:
-        dbPath = Path(os.getenv('STACKCLUB_DB_PATH', str(Path(__file__).resolve().parents[1] / 'stackclub.sqlite3')))
+        dbPath = database_path()
         keyPath = dbPath.with_suffix('.model-key')
         if not keyPath.exists():
             keyPath.parent.mkdir(parents=True, exist_ok=True)

@@ -2,6 +2,7 @@ import { h } from 'vue'
 import MarkdownIt from 'markdown-it'
 import { openFilePreview } from './file-preview.js'
 import { renderFlowchart } from './chat-flowchart.js'
+import {clubApiUrl,unscopedApiUrl} from '../club-scope.js'
 
 // 只渲染 Markdown 语法，禁用原始 HTML 和图片，避免模型文本执行脚本或加载远程资源。
 const markdown = new MarkdownIt({ html: false, breaks: true, linkify: false }).disable('image')
@@ -36,6 +37,8 @@ markdown.validateLink = url => defaultValidate(url) && /^(https?:|mailto:|#|\/(?
 const defaultLink = markdown.renderer.rules.link_open || ((tokens, index, options, environment, self) => self.renderToken(tokens, index, options))
 markdown.renderer.rules.link_open = (tokens, index, options, environment, self) => {
   const token = tokens[index]
+  const href=token.attrGet('href')||''
+  if(href.startsWith('/api/'))token.attrSet('href',clubApiUrl(href))
   if (/^https?:/i.test(token.attrGet('href') || '')) {
     token.attrSet('target', '_blank')
     token.attrSet('rel', 'noopener noreferrer')
@@ -53,7 +56,7 @@ export default {
     return () => h('div', { class: 'chat-markdown', innerHTML: renderChatMarkdown(props.text),
       onClick: event => {
         const link = event.target.closest?.('a')
-        const href = link?.getAttribute('href') || ''
+        const href = unscopedApiUrl(link?.getAttribute('href') || '')
         if (/^\/api\/(documents\/\d+\/(content|preview)|attachments\/\d+|loan-files\/\d+|reimbursement-files\/\d+|plan-(versions|comments)\/\d+\/content)(\?.*)?$/.test(href)) {
           event.preventDefault()
           const url = href.startsWith('/api/documents/') ? href.split('?')[0].replace(/\/content$/, '/preview')

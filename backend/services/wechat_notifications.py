@@ -21,7 +21,8 @@ def wechat_credentials(db):
     row=db.execute('SELECT * FROM wechat_notification_settings WHERE id=1').fetchone()
     if row:
         return row['app_id'],secret_cipher().decrypt(row['app_secret'].encode()).decode()
-    return os.getenv('STACKCLUB_WECHAT_APP_ID',''),os.getenv('STACKCLUB_WECHAT_APP_SECRET','')
+    from ..club_context import legacy_wechat_setting
+    return legacy_wechat_setting('STACKCLUB_WECHAT_APP_ID'),legacy_wechat_setting('STACKCLUB_WECHAT_APP_SECRET')
 
 
 def request_json(url,payload=None):

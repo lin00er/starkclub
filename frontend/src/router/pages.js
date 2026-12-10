@@ -12,6 +12,7 @@ export const sections = [
   { label: '工作台', pages: [
     { name: 'overview', path: 'overview', label: '概览', load: () => import('../views/overview.js') },
     { name: 'my-todos', path: 'my-todos', label: '我的待办', load: () => import('../views/my-todos.js'), roles:['president','department_admin','member','finance','assets'] },
+    {name:'member-home',path:'member/home',label:'成员办事',load:()=>import('../views/member-home.js'),roles:['member'],clubOnly:true},
     { name: 'departments', path: 'departments', label: '部门管理', load: organization, roles: president },
     { name: 'member-handover', path: 'members/handover', label: '换届与权限转让', load: organization },
   ] },
@@ -20,6 +21,7 @@ export const sections = [
     { name: 'member-attendance', path: 'members/attendance', label: '出勤情况', load: () => import('../views/attendance.js') },
     { name: 'member-add', path: 'members/add', label: '导入成员', load: organization },
     { name: 'member-accounts', path: 'members/accounts', label: '开通系统账号', load: organization },
+    {name:'club-invitations',path:'members/invitations',label:'邀请成员加入',load:()=>import('../views/club-invitations.js'),roles:president,clubOnly:true},
     { name: 'member-delete', path: 'members/delete', label: '删除成员', load: organization, roles: president },
   ] },
   { label: '物资管理', pages: [
@@ -82,10 +84,11 @@ export const pages = sections.flatMap(section => section.pages.map(page => ({
 })))
 
 export function canOpen(page, account) {
+  if(page?.clubOnly&&!account?.clubCode)return false
   // 预览只提供文件容器，原件/预览内容仍由各业务后端按当前账号二次鉴权。
   if(page?.preview)return Boolean(account)
   if(page?.name==='account-settings')return Boolean(account)
-  if (account?.planningOnly) return ['activity-plan-review','activity-plan-upload'].includes(page?.name)
+  if (account?.planningOnly) return ['activity-plan-review','activity-plan-upload',...(account.basicMember?['member-home']:[])].includes(page?.name)
   if(account?.role!=='president'&&account?.permissions!=null) {
     if(page?.name==='my-todos')return true
     if(page?.name==='overview')return ['members.read','tasks.read','activities.read'].every(code=>account.permissions[code])

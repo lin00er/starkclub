@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import PageFilterReset from '../components/page-filter-reset.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { submissionFeedback } from '../components/submission-feedback.js'
@@ -191,7 +192,7 @@ export default {
           ]),
           h('div',{class:'document-actions'},[
           ]),
-          item.emergency_document_id ? previewButton('活动应急方案', '/api/documents/' + item.emergency_document_id + '/preview', '/api/documents/' + item.emergency_document_id + '/content') : null,
+          item.emergency_document_id ? previewButton('活动应急方案', clubApiUrl('/api/documents/') + item.emergency_document_id + '/preview', clubApiUrl('/api/documents/') + item.emergency_document_id + '/content') : null,
           item.end_at > now.value ? button('查看分工与任务进度', () => { activityId.value = item.id }) : null,
           item.end_at > now.value && activityId.value === item.id ? assignmentPanel(item) : null,
           item.status === 'pending' && hasFeature(props.account,'activities.approve',president) ? [true, false].map(approved => button(approved ? '批准活动' : '退回', async () => {
@@ -338,7 +339,7 @@ export default {
             const result=await api('/tasks/'+item.id+'/reminders','POST');notice.value=result.message
           }) : null,
           item.submission ? h('p', { class: 'task-detail-text' }, '交付内容：' + item.submission) : null,
-          item.attachment_id ? [previewButton('交付附件', '/api/attachments/' + item.attachment_id + '?preview=true'), h('a', { href: '/api/attachments/' + item.attachment_id }, '下载交付附件')] : null,
+          item.attachment_id ? [previewButton('交付附件', clubApiUrl('/api/attachments/') + item.attachment_id + '?preview=true'), h('a', { href: clubApiUrl('/api/attachments/') + item.attachment_id }, '下载交付附件')] : null,
           item.review_note ? h('p', { class: 'task-detail-text' }, '验收意见：' + item.review_note) : null,
           item.status === 'pending' && item.assignee_id === props.account.id ? button('接收', async () => {
             await taskChange(item.id, 'doing')
@@ -371,7 +372,7 @@ export default {
             h('strong',task.title),h('span',task.assignee_name),statusBadge(task.status,statuses[task.status]||'待接收'),h('small',expandedTask.value===task.id?'收起详情 ▴':'展开详情 ▾'),
           ]),
           expandedTask.value===task.id?h('div',{class:'assignment-inline-body'},[h('p','交付要求：'+task.requirements),h('p','截止：'+localTime(task.deadline)),task.submission?h('p','交付内容：'+task.submission):null,task.review_note?h('p','验收意见：'+task.review_note):null,
-            task.attachment_id?previewButton('交付附件','/api/attachments/'+task.attachment_id+'?preview=true'):null,
+            task.attachment_id?previewButton('交付附件',clubApiUrl('/api/attachments/')+task.attachment_id+'?preview=true'):null,
             task.status!=='done'&&can('tasks.review')?button('发送任务提醒',async()=>{const result=await api('/tasks/'+task.id+'/reminders','POST');notice.value=result.message}):null,
           ]):null,
         ]))),

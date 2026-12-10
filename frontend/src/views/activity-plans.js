@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { previewButton } from '../components/file-preview.js'
 import {hasFeature} from '../components/feature-access.js'
@@ -110,7 +111,7 @@ export default {
         h('small', comment.create_time + ' UTC'),
         comment.quote ? h('blockquote', comment.quote) : h('small', '整体修改意见'),
         h('p', comment.content),
-        comment.file_name ? previewButton(comment.file_name, '/api/plan-comments/' + comment.id + '/content?preview=true') : null,
+        comment.file_name ? previewButton(comment.file_name, clubApiUrl('/api/plan-comments/') + comment.id + '/content?preview=true') : null,
         comment.resolved_name ? h('small', '由 ' + comment.resolved_name + ' 标记解决') : null,
         reviewing && detail.can_review ? button(comment.status === 'resolved' ? '重新打开意见' : '标记已解决', async () => {
           await api('/plan-comments/' + comment.id + '/status', 'PUT', { status: comment.status === 'resolved' ? 'open' : 'resolved' })
@@ -118,7 +119,7 @@ export default {
         }) : null,
         ...detail.comments.filter(reply => reply.parent_id === comment.id).map(reply => h('div', { class: 'plan-reply', key: reply.id }, [
           h('strong', reply.author_name), h('small', reply.create_time + ' UTC'), h('p', reply.content),
-          reply.file_name ? previewButton(reply.file_name, '/api/plan-comments/' + reply.id + '/content?preview=true') : null,
+          reply.file_name ? previewButton(reply.file_name, clubApiUrl('/api/plan-comments/') + reply.id + '/content?preview=true') : null,
         ])),
         hasFeature(props.account,'plans.upload',true)||hasFeature(props.account,'plans.review',true)?h('form', { onSubmit: event => saveComment(event, comment.id) }, [
           h('label', ['回复修改意见', h('textarea', { name: 'content', required: true, maxlength: 5000, disabled: busy.value })]),
@@ -236,13 +237,13 @@ export default {
         reviewDetail.value ? button('返回版本选择', async () => { await router.push({ name: currentPage, query: { activityId: activityId.value } }); version.value = null }) : null,
         reviewDetail.value && version.value ? [
           h('div', { class: 'document-actions' }, [h('h2', 'V' + version.value.version_number + ' · ' + version.value.name),
-            h('a', { href: '/api/plan-versions/' + version.value.id + '/content', download: '' }, '下载原文件')]),
+            h('a', { href: clubApiUrl('/api/plan-versions/') + version.value.id + '/content', download: '' }, '下载原文件')]),
           h('p', { class: 'plan-review-status' }, '负责人审核：' + approvalLabels[version.value.approval_status] + ' · ' + (version.value.reviewer_name || '待部长 / 社长审核') + (version.value.review_note ? ' · ' + version.value.review_note : '')),
           historical.value ? h('p', { class: 'plan-history-notice' }, '正在查看历史版本，批注和回复只保存在此版本，不会定位到新稿。') : null,
           h('div', { class: 'plan-review-workspace' }, [
             h('section', { class: 'plan-original-preview', 'aria-label': '策划案原格式预览' }, [
               h('header', { class: 'plan-original-heading' }, [h('strong', '策划案原件'), h('small', 'V' + version.value.version_number + ' · ' + (historical.value ? '历史版本' : '当前版本'))]),
-              h('iframe', { key: version.value.id, src: '/api/plan-versions/' + version.value.id + '/content?preview=true', title: '策划案原格式预览', class: 'document-preview-frame', onLoad: bindPreview }),
+              h('iframe', { key: version.value.id, src: clubApiUrl('/api/plan-versions/') + version.value.id + '/content?preview=true', title: '策划案原格式预览', class: 'document-preview-frame', onLoad: bindPreview }),
             ]),
             h('aside', { class: 'plan-review-sidebar', 'aria-label': '策划案审阅与修改意见' }, [
               h('nav', { class: 'plan-review-tabs', 'aria-label': '审阅内容' }, [

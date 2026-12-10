@@ -168,7 +168,6 @@ th { color: var(--muted); background: var(--surface); font-weight: 550; }
 .login-orbit i:nth-child(2) { right: 12%; bottom: 21%; opacity: .42; }
 .login-orbit i:nth-child(3) { bottom: 8%; left: 20%; opacity: .25; }
 @keyframes orbit-spin { to { rotate: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .login-orbit { animation: none; } }
 @media (max-width: 760px) {
   .login-orbit { width: 310px; left: 72%; }
   .topbar { flex-wrap: wrap; }

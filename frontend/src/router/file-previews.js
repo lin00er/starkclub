@@ -1,9 +1,11 @@
 import {cachedPage} from './cached-page.js'
+import {unscopedApiUrl} from '../club-scope.js'
 
 export const previewPage={name:'file-preview',path:'files/preview/:fileKey',label:'文件预览',group:'文件预览',preview:true,secondary:false,
   load:()=>import('../views/file-preview.js')}
 
 export function previewSource(value){
+  if(typeof value==='string')value=unscopedApiUrl(value)
   if(typeof value!=='string'||!value.startsWith('/api/')||/[\\\u0000-\u0020]/.test(value))return null
   const url=new URL(value,'https://stackclub.local')
   if(url.origin!=='https://stackclub.local'||!/^\/api\/(?:(?:attachments|loan-files|loan-return-files|reimbursement-files)\/[\w-]+|documents\/\d+\/(?:preview|content)|plan-(?:versions|comments)\/\d+\/content)$/.test(url.pathname))return null

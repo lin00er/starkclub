@@ -3,6 +3,24 @@ import { test } from 'node:test'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ClubPage, PhotoStory,DepartmentDetails } from '../src/home.js'
+import {clubApiUrl} from '../src/club-scope.js'
+
+test('公开页提供登录与注册创建社团入口，预览不提供账号操作',()=>{
+  const markup=renderToStaticMarkup(h(ClubPage,{page:{settings:{},departments:[],albums:[]}}))
+  assert.match(markup,/注册 \/ 创建社团/);assert.match(markup,/#\/register/);assert.match(markup,/#\/login/)
+  const preview=renderToStaticMarkup(h(ClubPage,{preview:true,page:{settings:{},departments:[],albums:[]}}))
+  assert.doesNotMatch(preview,/#\/register|#\/login/)
+})
+
+test('指定社团的公开接口和照片沿用同一社团范围',()=>{
+  const original=globalThis.window
+  try{
+    globalThis.window={location:{search:'?club=chess',protocol:'http:',hostname:'localhost',origin:'http://localhost:5174'}}
+    assert.equal(clubApiUrl('/api/recruitment-page'),'/api/c/chess/recruitment-page')
+    const markup=renderToStaticMarkup(h(PhotoStory,{album:{title:'记录',photos:[{id:1}],style:'masonry'}}))
+    assert.match(markup,/\/api\/c\/chess\/recruitment-photos\/1\/content/)
+  }finally{globalThis.window=original}
+})
 
 test('招新页面按发布部门报名，支持主题和介绍样式，文本不执行HTML',()=>{
   const markup=renderToStaticMarkup(h(ClubPage,{club:{name:'社栈社团',description:'一起成长',achievements:['完成项目']},

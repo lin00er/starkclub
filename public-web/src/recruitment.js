@@ -2,6 +2,7 @@ import { createElement as h, useEffect, useState } from 'react'
 
 import{prepareApplication}from'./application-form.js'
 import { encodeAttachment } from './attachment.js'
+import {clubApiUrl} from './club-scope.js'
 
 const labels = { applied: '待面试', interviewed: '已面试', accepted: '已录取', rejected: '未录取' }
 
@@ -17,7 +18,7 @@ export default function Recruitment({ departments = [], department = '', onDepar
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/recruitment-forms/current', { signal: controller.signal })
+    fetch(clubApiUrl('/api/recruitment-forms/current'), { signal: controller.signal })
       .then(response => response.json())
       .then(result => {
         if (result.code !== 0) throw new Error('招新表单暂时无法加载')
@@ -43,7 +44,7 @@ export default function Recruitment({ departments = [], department = '', onDepar
         payload=await prepareApplication(values,fields,departments,text=>window.confirm(text),encodeAttachment)
         if(!payload)return
       }else payload={code:values.get('code')}
-      const response = await fetch('/api/' + path, {
+      const response = await fetch(clubApiUrl('/api/' + path), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })

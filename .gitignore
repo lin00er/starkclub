@@ -6,6 +6,7 @@ dist/
 backend/uploads/
 .venv/
 *.model-key
+*.clubs/
 .env
 .env.*
 !.env.example

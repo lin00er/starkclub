@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 let sessionExpiredHandler
 
 export function onSessionExpired(handler) {
@@ -5,14 +6,14 @@ export function onSessionExpired(handler) {
 }
 
 // JSON 和文件上传共用错误处理；401 由路由层统一清理会话。
-export async function request(path, options = {}) {
+export async function request(path, options = {}, platform = false) {
   let response
   try {
-    response = await fetch('/api' + path, options)
+    response = await fetch(platform ? '/api' + path : clubApiUrl('/api' + path), options)
   } catch {
     throw Object.assign(new Error('无法连接管理服务，请检查网络后重试'), { status: 0 })
   }
-  if (response.status === 401 && !['/admin-sessions', '/planning-sessions', '/workspace-sessions'].includes(path)) sessionExpiredHandler?.()
+  if (response.status === 401 && !platform && !['/admin-sessions', '/planning-sessions', '/workspace-sessions'].includes(path)) sessionExpiredHandler?.()
   let result
   try {
     result = await response.json()
@@ -35,11 +36,18 @@ export function api(path, method = 'GET', body) {
   })
 }
 
+export function platformApi(path, method = 'GET', body) {
+  return request('/platform' + path, {
+    method, headers: body === undefined ? {} : {'Content-Type': 'application/json'},
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }, true)
+}
+
 
 // 分阶段接收进度；兼容离线验收页及旧服务返回的普通JSON。
 export async function answerStream(path,body,{signal,onProgress}={}) {
   let response
-  try{response=await fetch('/api'+path,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/x-ndjson'},body:JSON.stringify(body),signal})}catch(error){if(error.name==='AbortError')throw error;throw new Error('无法连接助手服务，问题已保留，请稍后重试')}
+  try{response=await fetch(clubApiUrl('/api'+path),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/x-ndjson'},body:JSON.stringify(body),signal})}catch(error){if(error.name==='AbortError')throw error;throw new Error('无法连接助手服务，问题已保留，请稍后重试')}
   if(response.status===401)sessionExpiredHandler?.()
   const unwrap=result=>{
     if(result.code===401&&response.status!==401)sessionExpiredHandler?.()

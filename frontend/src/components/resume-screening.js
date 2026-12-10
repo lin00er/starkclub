@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import {h,ref,computed,watch,nextTick,onBeforeUnmount} from 'vue'
 import {ElDialog} from 'element-plus'
 import {api} from '../api/index.js'
@@ -165,7 +166,7 @@ export default {
             h('h4','部门要求'),h('p',{class:'preserve-lines'},extraction.value?.requirements?.find(item=>item.id===current.value.departmentId)?.requirements||'尚未设置'),
             h('h4','原文与报名资料'),...materialParts().map((part,index)=>h('article',{key:index,ref:element=>{sourceNodes[index]=element}},[h('strong',part.source),h('p',{class:'preserve-lines'},highlightedText(part,index))])),
             !extraction.value?h('p','正在读取原文…'):null,
-            props.applications?.find(item=>item.id===current.value.applicationId)?.attachment_id?previewButton('简历原件','/api/attachments/'+props.applications.find(item=>item.id===current.value.applicationId).attachment_id+'?preview=true'):null,
+            props.applications?.find(item=>item.id===current.value.applicationId)?.attachment_id?previewButton('简历原件',clubApiUrl('/api/attachments/')+props.applications.find(item=>item.id===current.value.applicationId).attachment_id+'?preview=true'):null,
           ]),
           h('section',{class:'screening-evidence'},[
             h('h3','AI建议：'+(labels[current.value.aiStatus]||'尚未生成')),assessmentView(current.value),current.value.stale?h('p',{role:'alert'},'规则或材料已变化，以下AI证据已过期，请重新核实'):null,

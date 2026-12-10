@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import ReviewerSelect from '../components/reviewer-select.js'
 import { submissionFeedback } from '../components/submission-feedback.js'
 import {hasFeature} from '../components/feature-access.js'
@@ -69,7 +70,7 @@ export default {
     function openDocument(id) {
       selectedId.value = id
       const item=selected.value
-      if(item&&standaloneDocument(item.name,item.content_type))return openFilePreview('/api/documents/'+item.id+'/preview',item.name,'/api/documents/'+item.id+'/content')
+      if(item&&standaloneDocument(item.name,item.content_type))return openFilePreview(clubApiUrl('/api/documents/')+item.id+'/preview',item.name,clubApiUrl('/api/documents/')+item.id+'/content')
       nextTick(() => previewElement.value?.focus?.({ preventScroll: true }))
     }
     function openFolder(nextCategory, id = null) {
@@ -154,11 +155,11 @@ export default {
         item ? [
           h('p', item.category + (item.is_template ? ' · 模板' : '') + ' · ' + Math.ceil(item.size / 1024) + ' KB'),
           standaloneDocument(item.name,item.content_type)?h('div',{class:'document-preview-empty'},[h('span',/\.pdf$/i.test(item.name)?'PDF':'Word'),h('p','在独立文件标签中查看原件')]):item.content_type.startsWith('image/')
-            ? h('div', { class: 'document-image-stage' }, [h('img', { src: '/api/documents/' + item.id + '/preview', alt: item.name })])
-            : h('iframe', { key: item.id, class: 'document-preview-frame', src: '/api/documents/' + item.id + '/preview', title: '预览 ' + item.name }),
+            ? h('div', { class: 'document-image-stage' }, [h('img', { src: clubApiUrl('/api/documents/') + item.id + '/preview', alt: item.name })])
+            : h('iframe', { key: item.id, class: 'document-preview-frame', src: clubApiUrl('/api/documents/') + item.id + '/preview', title: '预览 ' + item.name }),
           h('div', { class: 'document-actions' }, [
-            previewButton(item.name, '/api/documents/' + item.id + '/preview', '/api/documents/' + item.id + '/content'),
-            h('a', { href: '/api/documents/' + item.id + '/content' }, item.is_template ? '下载模板' : '下载原文件'),
+            previewButton(item.name, clubApiUrl('/api/documents/') + item.id + '/preview', clubApiUrl('/api/documents/') + item.id + '/content'),
+            h('a', { href: clubApiUrl('/api/documents/') + item.id + '/content' }, item.is_template ? '下载模板' : '下载原文件'),
           ]), metadataEditor(item),
         ] : h('div', { class: 'document-preview-empty' }, [h('span', { 'aria-hidden': 'true' }, '▤'),
           h('p', '点击文件查看；PDF和Word在独立标签中预览')]),
@@ -269,7 +270,7 @@ export default {
             h('td',item.owner_name||'成员 #'+item.owner_id),
             h('td',[item.department_name||(item.scope_department?'部门 #'+item.scope_department:'全社团'),h('small',item.access==='admins'?'范围内管理员':'范围内成员')]),
             h('td',item.create_time),
-            h('td',[previewButton(item.name,'/api/documents/'+item.id+'/preview','/api/documents/'+item.id+'/content'),
+            h('td',[previewButton(item.name,clubApiUrl('/api/documents/')+item.id+'/preview',clubApiUrl('/api/documents/')+item.id+'/content'),
               h('button',{type:'button',class:'primary',disabled:busy.value,onClick:()=>{approvalId.value=item.id;approvalDecision.value='approved';approvalReason.value=''}},'审核'),
             ]),
           ]))),
@@ -279,7 +280,7 @@ export default {
           h('div',{class:'document-approval-summary'},[h('h3',current.name),h('dl',[
             ['提交人',current.owner_name||'成员 #'+current.owner_id],['类别',current.category],['部门',current.department_name||(current.scope_department?'部门 #'+current.scope_department:'全社团')],['可见范围',current.access==='admins'?'范围内管理员':'范围内成员'],
           ].map(([label,value])=>h('div',[h('dt',label),h('dd',value)]))),
-            previewButton(current.name,'/api/documents/'+current.id+'/preview','/api/documents/'+current.id+'/content'),
+            previewButton(current.name,clubApiUrl('/api/documents/')+current.id+'/preview',clubApiUrl('/api/documents/')+current.id+'/content'),
           ]),
           h('form',{onSubmit:event=>{event.preventDefault();if(approvalDecision.value==='rejected'&&!approvalReason.value.trim()){error.value='请填写驳回理由';return}run(async()=>{
             await api('/documents/'+current.id+'/decision','PUT',{approved:approvalDecision.value==='approved',reason:approvalReason.value});approvalId.value=null;await refresh();notice.value='审批结果已保存'
@@ -331,7 +332,7 @@ export default {
             h('td', { title: item.name }, [h('strong',item.name), item.review_note ? h('small',item.review_note) : null]),
             h('td', [item.category, h('small', folderTrail(folders.value,item.folder_id).map(folder=>folder.name).join(' / ') || '根目录')]),
             h('td', labels[item.approval_status]), h('td', item.create_time),
-            h('td', [previewButton(item.name, '/api/documents/' + item.id + '/preview', '/api/documents/' + item.id + '/content'), h('a', { href:'/api/documents/' + item.id + '/content' }, '下载'),
+            h('td', [previewButton(item.name, clubApiUrl('/api/documents/') + item.id + '/preview', clubApiUrl('/api/documents/') + item.id + '/content'), h('a', { href:clubApiUrl('/api/documents/') + item.id + '/content' }, '下载'),
               deleting && !item.is_plan_version ? button('删除文件', () => {
                 if (!window.confirm('确认删除「' + item.name + '」？文件将退出文档库和 AI 检索。')) return
                 run(async () => { await api('/documents/' + item.id, 'DELETE'); await refresh(); notice.value='文件已删除并撤出知识库' })

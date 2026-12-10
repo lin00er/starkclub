@@ -39,7 +39,8 @@ def planning_login(body: PasswordLogin, request: Request, response: Response, db
                         secure=request.url.scheme == 'https', max_age=8 * 3600)
     response.delete_cookie(cookieName)
     member = db.execute('SELECT id,role,department_id FROM members WHERE id=?', (result['data']['memberId'],)).fetchone()
-    return success(planning_account(member))
+    from ..services.platform_accounts import workspace_profile
+    return success(workspace_profile(db, planning_account(member)))
 
 
 @router.post('/workspace-sessions')
@@ -54,11 +55,14 @@ def workspace_login(body: PasswordLogin, request: Request, response: Response, d
 
 @router.get('/workspace-sessions/current')
 def workspace_session(request: Request, db: Database):
+    from ..services.platform_accounts import workspace_profile
     try:
-        return success(session_member(db, request.cookies.get(cookieName, '')))
+        account = session_member(db, request.cookies.get(cookieName, ''))
     except PermissionError:
         member = member_session(request, db)
-        return success(planning_account(member)) if member else failure(401, '请重新登录')
+        if not member:return failure(401, '请重新登录')
+        account = planning_account(member)
+    return success(workspace_profile(db, account))
 
 
 @router.delete('/planning-sessions/current')

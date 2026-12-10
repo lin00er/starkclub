@@ -1,14 +1,12 @@
-import os
 import sqlite3
 from contextlib import closing
-from pathlib import Path
 
 from .services.member_invitations import initialize
+from .club_context import database_path
 
 
 def connect():
-    defaultPath = Path(__file__).with_name("stackclub.sqlite3")
-    connection = sqlite3.connect(os.getenv("STACKCLUB_DB_PATH", str(defaultPath)), check_same_thread=False)
+    connection = sqlite3.connect(database_path(), check_same_thread=False, timeout=20)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection

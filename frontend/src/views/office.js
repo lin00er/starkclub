@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import { h, onMounted, ref } from 'vue'
 import { api } from '../api/index.js'
 import { onPageRefresh } from '../components/page-refresh.js'
@@ -89,7 +90,7 @@ export default {
           achievements: values.get('achievements').split(/\r?\n/).map(item => item.trim()).filter(Boolean),
         }), false),
         h('h3', '换届交接'),
-        h('a', { href: '/api/club-archives/current' }, '下载社团归档'),
+        h('a', { href: clubApiUrl('/api/club-archives/current') }, '下载社团归档'),
         form([
           input('继任部长成员编号', 'memberId', { type: 'number', min: 1 }),
         ], '移交社长权限', async values => {

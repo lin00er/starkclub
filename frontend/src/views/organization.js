@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import {filePicker} from '../components/upload-file.js'
 import { useBulkSelection, memberCards } from '../components/bulk-selection.js'
 import { useListControls } from '../components/list-controls.js'
@@ -254,7 +255,7 @@ export default {
       const targets = members.value.filter(item => item.active && (handoverKind.value === 'club'
         ? item.role === 'department_admin' : item.role === 'member' && item.has_password_account && !item.specialty && item.department_id === source?.department_id))
       return [
-        owner ? h('p', [h('a', { href: '/api/club-archives/current' }, '下载社团归档')]) : null,
+        owner ? h('p', [h('a', { href: clubApiUrl('/api/club-archives/current') }, '下载社团归档')]) : null,
         form([
           owner ? h('label', ['交接类型', h('select', { value: handoverKind.value, onChange: event => { handoverKind.value = event.target.value; handoverPreview.value = null } }, [
             h('option', { value: 'department' }, '部长权限交接'), h('option', { value: 'club' }, '社长权限交接'),

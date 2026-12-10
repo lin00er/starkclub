@@ -55,7 +55,8 @@ def create_session(credentials: Credentials, request: Request, response: Respons
         secure=request.url.scheme == "https", max_age=8 * 3600,
     )
     response.delete_cookie('stackclub_planning')
-    return success(session_member(db, token))
+    from ..services.platform_accounts import workspace_profile
+    return success(workspace_profile(db, session_member(db, token)))
 
 
 @router.get("/admin-sessions/current")

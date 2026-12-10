@@ -8,6 +8,7 @@ from .membership import admin
 from .member_auth import member_session
 from ..services.knowledge import secret_cipher
 from ..services.member_invitations import write_transaction
+from ..club_context import legacy_wechat_setting
 
 router=APIRouter(prefix='/api')
 defaultFields={'thing1':'title','thing2':'detail','time3':'time'}
@@ -26,7 +27,7 @@ def get_settings(request:Request,db:Database):
     _,error=admin(request,db,president=True)
     if error is not None:return error
     row=db.execute('SELECT * FROM wechat_notification_settings WHERE id=1').fetchone()
-    return success({'appId':row['app_id'] if row else os.getenv('STACKCLUB_WECHAT_APP_ID',''),'hasSecret':bool(row and row['app_secret']),
+    return success({'appId':row['app_id'] if row else legacy_wechat_setting('STACKCLUB_WECHAT_APP_ID'),'hasSecret':bool(row and row['app_secret']),
         'templateId':row['template_id'] if row else '','fields':json.loads(row['fields_json']) if row else defaultFields,'enabled':bool(row and row['enabled']),
         'jobs':[dict(item) for item in db.execute('SELECT j.id,j.status,j.result_note,j.create_time,n.member_id FROM wechat_message_jobs j JOIN notifications n ON n.id=j.notification_id ORDER BY j.id DESC LIMIT 100')]})
 
@@ -39,12 +40,12 @@ def save_settings(body:WechatSettings,request:Request,db:Database):
         _,error=admin(request,db,president=True)
         if error is not None:return error
         prior=db.execute('SELECT * FROM wechat_notification_settings WHERE id=1').fetchone()
-        priorId=prior['app_id'] if prior else os.getenv('STACKCLUB_WECHAT_APP_ID','')
+        priorId=prior['app_id'] if prior else legacy_wechat_setting('STACKCLUB_WECHAT_APP_ID')
         if priorId and priorId!=body.appId and db.execute('SELECT 1 FROM members WHERE wechat_open_id IS NOT NULL').fetchone():
             return failure(409,'已有成员绑定原小程序，不能直接更换AppID')
         secret=secret_cipher().encrypt(body.appSecret.strip().encode()).decode() if body.appSecret.strip() else prior['app_secret'] if prior else ''
         if not secret:
-            inherited=os.getenv('STACKCLUB_WECHAT_APP_SECRET','')
+            inherited=legacy_wechat_setting('STACKCLUB_WECHAT_APP_SECRET')
             secret=secret_cipher().encrypt(inherited.encode()).decode() if inherited else ''
         if not secret:return failure(422,'首次配置请填写小程序AppSecret')
         db.execute("""INSERT INTO wechat_notification_settings(id,app_id,app_secret,template_id,fields_json,enabled) VALUES(1,?,?,?,?,?)

@@ -1,3 +1,4 @@
+import {clubApiUrl} from '../club-scope.js'
 import PageFilterReset from '../components/page-filter-reset.js'
 import { previewButton } from '../components/file-preview.js'
 import { h, ref, watch } from 'vue'
@@ -233,7 +234,7 @@ export default {
             candidate.qualified_department_ids?.length?h('p',{class:'hiring-human-clearance'},'已人工确认合格：'+candidate.qualified_department_ids.map(id=>departments.value.find(item=>item.id===id)?.name||'部门 #'+id).join('、')):null,
             h('h4','自我介绍'),h('p',candidate.introduction||'未填写'),
             ...Object.entries(JSON.parse(candidate.answers_json||'{}')).map(([label,value])=>h('p',[h('strong',label+'：'),String(value)])),
-            candidate.attachment_id?h('div',{class:'document-actions'},[previewButton('预览简历','/api/attachments/'+candidate.attachment_id+'?preview=true'),h('a',{href:'/api/attachments/'+candidate.attachment_id},'下载简历')]):null,
+            candidate.attachment_id?h('div',{class:'document-actions'},[previewButton('预览简历',clubApiUrl('/api/attachments/')+candidate.attachment_id+'?preview=true'),h('a',{href:clubApiUrl('/api/attachments/')+candidate.attachment_id},'下载简历')]):null,
           ]),
           ['applied','interviewed'].includes(candidate.status)?h('form',{class:'hiring-decision-form',onSubmit:event=>{event.preventDefault();if(!['accepted','rejected'].includes(hiringDecision.value))return;run(async()=>{await api('/applications/'+candidate.id,'PUT',{status:hiringDecision.value,interviewNote:hiringNote.value});await refresh();hiringCandidate.value=null;notice.value=candidate.display_name+'：'+(hiringDecision.value==='accepted'?'已录取，已进入入册待办':'未录取')})}},[
             h('h3','录用决定'),
@@ -266,7 +267,7 @@ export default {
         h('div', { class: 'recruitment-list-heading' }, [
           h('strong', (enrolling ? '待入册 ' : '报名记录 ') + applicationControls.filtered.value.length + ' 人'),
           collection ? h('div', { class: 'document-actions' }, [
-            h('a', { href: '/api/recruitment-archives/current' }, '批量下载简历 ZIP'),
+            h('a', { href: clubApiUrl('/api/recruitment-archives/current') }, '批量下载简历 ZIP'),
             command('导出报名表', () => exportTables('报名表', { 报名: applications.value.map(({department_ids,department_names,...item})=>({...item,意向部门:(department_names||[item.department_name]).filter(Boolean).join('、'),意向部门编号:(department_ids||[]).join('、')})) })),
           ]) : null,
         ]),
@@ -303,7 +304,7 @@ export default {
             h('dl', { class: 'hiring-facts' }, [['报名状态', labels[person.status]], ['意向部门', departmentNames(person)], ['学院 / 专业', [person.college,person.major].filter(Boolean).join(' / ') || '—'], ['联系方式', person.contact || '—']].map(([label,value]) => h('div', [h('dt',label), h('dd',value)]))),
             h('h3', '自我介绍'), h('p', { class: 'preserve-lines' }, person.introduction || '未填写'),
             ...Object.entries(JSON.parse(person.answers_json || '{}')).map(([label,value]) => h('div', [h('h3',label), h('p',{class:'preserve-lines'},String(value))])),
-            person.attachment_id ? h('div', { class: 'document-actions' }, [previewButton('预览简历', '/api/attachments/' + person.attachment_id + '?preview=true'), h('a', { href: '/api/attachments/' + person.attachment_id }, '下载简历')]) : null,
+            person.attachment_id ? h('div', { class: 'document-actions' }, [previewButton('预览简历', clubApiUrl('/api/attachments/') + person.attachment_id + '?preview=true'), h('a', { href: clubApiUrl('/api/attachments/') + person.attachment_id }, '下载简历')]) : null,
             person.member_id ? h('p', '已转为成员') : null,
           ]),
           enrolling ? h('form', { class: 'enrollment-form', onSubmit: event => {
